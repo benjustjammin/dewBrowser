@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel>
+    <title>Dew</title>
+    <link>https://github.com/benjustjammin/dewBrowser</link>
+    <item>
+      <title>Dew 1.1 (3.1)</title>
+      <sparkle:version>3.1</sparkle:version>
+      <sparkle:shortVersionString>1.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.4</sparkle:minimumSystemVersion>
+      <description>Dew now keeps itself up to date: new versions download in the background and install the next time you quit Dew. Dew › Check for Updates… checks now. Install this one by hand; after that, updates are automatic.</description>
+      <pubDate>Sat, 28 Nov 2026 21:42:39 -0000</pubDate>
+      <enclosure url="https://github.com/benjustjammin/dewBrowser/releases/download/v1.1-3.1/Dew.dmg" sparkle:edSignature="QccTM4//Gz+omxza7fcUgG2vq6+XkeW6GAjE70+oNZ3EpYPXhnXB5XU3y6iuj1nZrBptD7ZXRD2TRwOMS77BCQ==" length="4346859" type="application/octet-stream"/>
+    </item>
+  </channel>
+</rss>

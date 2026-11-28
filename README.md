@@ -447,7 +447,8 @@ alternatives, **Ink** (`Tools/AppIcon-Ink.svg`) and **Bead** (`Tools/AppIcon-Bea
 rainbow sweep, **Halo Dark** and **Halo Light** (`Tools/AppIcon-HaloDark.svg` / `-HaloLight.svg`). The new tab page's
 drop follows the choice. iOS switches the Home Screen icon (alternate icon sets `AppIcon-Ink`, `AppIcon-Bead`,
 `AppIcon-HaloDark`, `AppIcon-HaloLight`); the Mac shows the choice in the Dock while Dew is
-open (Mac App Store apps can't change their Finder icon). Picker images are `AppIconPreview-*` in both asset catalogs.
+open, and a small Dock tile plug-in (`macOSDockTile/`, loaded by the Dock) keeps it there after Dew quits (Mac apps
+can't change their Finder icon). Picker images are `AppIconPreview-*` in both asset catalogs.
 
 ```sh
 swiftc -O -o /tmp/render-icon Tools/render-icon.swift && /tmp/render-icon Tools/AppIcon.svg /tmp/dewicon

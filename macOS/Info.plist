@@ -43,6 +43,8 @@
 	</dict>
 	<key>NSCameraUsageDescription</key>
 	<string>Websites you allow can use your camera.</string>
+	<key>NSDockTilePlugIn</key>
+	<string>DewDock.docktileplugin</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Websites you allow can use your microphone.</string>
 	<key>NSUserActivityTypes</key>

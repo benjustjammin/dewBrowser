@@ -19,7 +19,16 @@ struct TabGridView: View {
                     dismiss()
                 } menu: { tab in
                     Group {
-                                Button(tab.isPinned ? "Unpin" : "Pin", systemImage: "pin") { store.togglePin(tab) }
+                                if let url = tab.url, !tab.isInternalPage {
+                                    ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
+                                }
+                                Button(tab.isPinned ? "Unpin" : "Pin", systemImage: tab.isPinned ? "pin.slash" : "pin") { store.togglePin(tab) }
+                                if tab.url != nil, !tab.isInternalPage, !store.isPrivate {
+                                    let bookmarked = store.isBookmarked(tab)
+                                    Button(bookmarked ? "Remove Bookmark" : "Bookmark", systemImage: bookmarked ? "star.slash" : "star") {
+                                        store.toggleBookmark(for: tab)
+                                    }
+                                }
                                 Button("Duplicate", systemImage: "plus.square.on.square") { store.duplicate(tab) }
                                 let others = store.spaces.filter { $0.id != tab.spaceID }
                                 if !others.isEmpty {
@@ -147,6 +156,38 @@ private struct TabCard: View {
     }
 }
 
+/// Flick a card up to close its tab, like the iPhone's app switcher. Only an upward, mostly vertical drag counts,
+/// so scrolling the deck sideways still works.
+private struct SwipeUpToClose: ViewModifier {
+    let close: () -> Void
+    @State private var lift: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .offset(y: lift)
+            .opacity(1 - min(Double(-lift) / 400, 0.6))
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 12)
+                    .onChanged { drag in
+                        guard abs(drag.translation.height) > abs(drag.translation.width) else { return }
+                        lift = min(drag.translation.height, 0)
+                    }
+                    .onEnded { drag in
+                        let flung = drag.predictedEndTranslation.height < -260 || drag.translation.height < -120
+                        if flung && lift < 0 {
+                            withAnimation(.easeIn(duration: 0.18)) { lift = -700 }
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
+                                close()
+                                lift = 0
+                            }
+                        } else {
+                            withAnimation(.spring(duration: 0.3)) { lift = 0 }
+                        }
+                    }
+            )
+    }
+}
+
 /// Tabs as an overlapping deck of cards (current tab on top), scrolling sideways and always inside the
 /// screen edges. Tap a card to switch to it; long-press for more.
 private struct TabDeck<Menu: View>: View {
@@ -168,6 +209,7 @@ private struct TabDeck<Menu: View>: View {
                     ForEach(Array(tabs.enumerated()), id: \.element.id) { index, tab in
                         TabCard(tab: tab, isSelected: index == selectedIndex, tint: tint)
                             .frame(width: cardWidth)
+                            .modifier(SwipeUpToClose { withAnimation(.snappy) { store.close(tab) } })
                             .zIndex(Double(tabs.count - abs(index - selectedIndex)))
                             .onTapGesture { open(tab) }
                             .contextMenu { menu(tab) }

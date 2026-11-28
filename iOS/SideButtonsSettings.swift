@@ -7,7 +7,7 @@ enum ButtonPlacement {
 
     var defaultsKey: String { self == .side ? "duoSideButtons" : "bottomBarButtons" }
     var defaultValue: String {
-        SideButton.encode(self == .side ? [.back, .forward, .reload, .tabs, .newTab, .chat, .space, .more]
+        SideButton.encode(self == .side ? [.back, .forward, .reload, .tabs, .newTab, .chat, .space]
                                         : [.back, .forward, .space, .tabs, .more])
     }
     var title: String { self == .side ? "Side Buttons" : "Bottom Bar Buttons" }
@@ -75,8 +75,9 @@ struct SideButtonsSettingsView: View {
     }
 
     var body: some View {
-        let shown = SideButton.decode(saved)
-        let hidden = SideButton.allCases.filter { !shown.contains($0) }
+        // On the Duo, ⋯ (and Settings with it) is always at the end of the address bar.
+        let shown = SideButton.decode(saved).filter { placement == .bottom || $0 != .more }
+        let hidden = SideButton.allCases.filter { !shown.contains($0) && (placement == .bottom || $0 != .more) }
         List {
             Section {
                 ForEach(shown) { button in
@@ -97,8 +98,9 @@ struct SideButtonsSettingsView: View {
             } header: {
                 Text("Shown")
             } footer: {
-                Text("Drag to reorder. Swiping back and forward on the page also goes back and forward. Either More (⋯) or Settings always stays, so you can get to Settings."
-                     + (placement == .bottom ? " The bottom bar holds up to \(placement.maxCount) buttons." : ""))
+                Text("Drag to reorder. Swiping back and forward on the page also goes back and forward. "
+                     + (placement == .bottom ? "Either More (⋯) or Settings always stays, so you can get to Settings. The bottom bar holds up to \(placement.maxCount) buttons."
+                                             : "More (⋯), with Settings and switching spaces, is at the end of the address bar."))
             }
             if !hidden.isEmpty {
                 Section(shown.count >= placement.maxCount ? "More Buttons (remove one to add another)" : "More Buttons") {
@@ -139,6 +141,7 @@ struct SideButtonsSettingsView: View {
     }
 
     private func isLastWayToSettings(_ button: SideButton, in shown: [SideButton]) -> Bool {
-        (button == .more && !shown.contains(.settings)) || (button == .settings && !shown.contains(.more))
+        guard placement == .bottom else { return false }   // the Duo's ⋯ is in the address bar
+        return (button == .more && !shown.contains(.settings)) || (button == .settings && !shown.contains(.more))
     }
 }

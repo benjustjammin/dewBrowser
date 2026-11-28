@@ -42,11 +42,14 @@ private struct DuoBrowsePane: View {
                 // The page fills the screen edge to edge; the address capsule floats over it.
                 let capsuleArea: CGFloat = 44 + 16
                 let safe = proxy.safeAreaInsets
+                // How far the bottom capsule and side buttons sit into the home indicator's area, so they're nearer
+                // the bottom edge (still clear of the indicator itself), like Safari's.
+                let drop = chatPane ? 0 : max(safe.bottom - 20, 0)
                 // As panes, the page sits inside the safe area, so it needn't reserve room for it.
                 let top = chatPane ? 0 : safe.top
                 let bottom = chatPane ? 0 : safe.bottom
                 let obscured = UIEdgeInsets(top: addressAtBottom ? top : top + capsuleArea, left: 0,
-                                            bottom: addressAtBottom ? bottom + capsuleArea : bottom, right: 0)
+                                            bottom: addressAtBottom ? bottom + capsuleArea - drop : bottom, right: 0)
                 let divider: CGFloat = 10
                 let panesWidth = proxy.size.width - 8 - divider
                 let chatWidth = panesWidth * min(max(chatFraction, 0.28), 0.62)
@@ -80,6 +83,7 @@ private struct DuoBrowsePane: View {
                             DuoAddressField()
                                 .padding(.horizontal, chatPane ? 10 : 16)
                                 .padding(.vertical, 8)
+                                .offset(y: addressAtBottom ? drop : 0)
                         }
                     }
                     .modifier(PaneShape(active: chatPane))
@@ -116,7 +120,7 @@ private struct DuoBrowsePane: View {
                     let strip = leading ? safe.leading : safe.trailing
                     DuoControls(showTabs: showTabs)
                         .frame(width: max(strip, 56))
-                        .offset(x: leading ? -strip : strip)
+                        .offset(x: leading ? -strip : strip, y: drop)
                         .padding(.bottom, 8)
                 }
                 .animation(.easeOut(duration: 0.2), value: keyboard.isVisible)
@@ -160,7 +164,8 @@ private struct DuoControls: View {
     var body: some View {
         let tab = store.selectedTab
         VStack(spacing: 4) {
-            ForEach(SideButton.decode(saved)) { button in
+            // ⋯ lives at the end of the address bar on the Duo.
+            ForEach(SideButton.decode(saved).filter { $0 != .more }) { button in
                 switch button {
                 case .back:
                     control("Back", "chevron.backward", enabled: tab?.canGoBack == true) { tab?.goBack() }
@@ -195,7 +200,7 @@ private struct DuoControls: View {
                 case .settings:
                     control("Settings", "gearshape", enabled: true) { store.openSettings() }
                 case .more:
-                    MoreMenu().frame(width: 44, height: 44)
+                    EmptyView()
                 }
             }
         }
@@ -263,9 +268,35 @@ private struct DuoAddressField: View {
         .buttonStyle(.plain)
     }
 
+    /// The address, centred, with ⋯ at its end.
     private var capsule: some View {
         let tab = store.selectedTab
-        return Button { store.showCommandBar(newTab: tab == nil) } label: {
+        return HStack(spacing: 0) {
+            Color.clear.frame(width: 44, height: 1)   // balances ⋯, so the address stays centred
+            address(tab)
+            MoreMenu(inAddressBar: true).foregroundStyle(.primary)
+        }
+        .frame(height: 44)
+        // Grey in private browsing, so it's obvious.
+        .background(store.isPrivate ? AnyShapeStyle(Color(white: 0.3)) : AnyShapeStyle(.regularMaterial), in: Capsule())
+        .overlay(Capsule().strokeBorder(.primary.opacity(0.08)))
+        .overlay(alignment: .bottom) {
+            // Loading progress along the capsule's bottom edge.
+            if let tab, tab.isLoading {
+                GeometryReader { proxy in
+                    Capsule().fill(store.currentSpace.color)
+                        .frame(width: proxy.size.width * max(tab.progress, 0.05), height: 2.5)
+                        .frame(maxHeight: .infinity, alignment: .bottom)
+                }
+                .padding(.horizontal, 18)
+                .allowsHitTesting(false)
+            }
+        }
+        .shadow(color: .black.opacity(0.14), radius: 14, y: 4)
+    }
+
+    private func address(_ tab: BrowserTab?) -> some View {
+        Button { store.showCommandBar(newTab: tab == nil) } label: {
             HStack(spacing: 6) {
                 if let tab, !store.isBlank(tab) {
                     FaviconView(url: tab.faviconURL, size: 14)
@@ -280,21 +311,7 @@ private struct DuoAddressField: View {
             .foregroundStyle(.primary)
             .frame(maxWidth: .infinity)
             .frame(height: 44)
-            // Grey in private browsing, so it's obvious.
-            .background(store.isPrivate ? AnyShapeStyle(Color(white: 0.3)) : AnyShapeStyle(.regularMaterial), in: Capsule())
-            .overlay(Capsule().strokeBorder(.primary.opacity(0.08)))
-            .overlay(alignment: .bottom) {
-                // Loading progress along the capsule's bottom edge.
-                if let tab, tab.isLoading {
-                    GeometryReader { proxy in
-                        Capsule().fill(store.currentSpace.color)
-                            .frame(width: proxy.size.width * max(tab.progress, 0.05), height: 2.5)
-                            .frame(maxHeight: .infinity, alignment: .bottom)
-                    }
-                    .padding(.horizontal, 18)
-                }
-            }
-            .shadow(color: .black.opacity(0.14), radius: 14, y: 4)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }

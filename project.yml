@@ -12,7 +12,7 @@ settings:
     # The version people see (CFBundleShortVersionString) and the build number (CFBundleVersion), for both
     # apps. Raise CURRENT_PROJECT_VERSION before every App Store Connect upload.
     MARKETING_VERSION: "1.1"
-    CURRENT_PROJECT_VERSION: "2.9"
+    CURRENT_PROJECT_VERSION: "3.0"
     DEAD_CODE_STRIPPING: YES
     # Xcode's recommended setting (Swift accessors for asset catalog colours and images).
     ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: YES
@@ -46,8 +46,15 @@ targets:
             CFBundleURLSchemes: [http, https]
         NSUserActivityTypes: [com.local.dew.page]
         ITSAppUsesNonExemptEncryption: false
+        # Keeps the chosen app icon in the Dock while Dew is closed (macOSDockTile/).
+        NSDockTilePlugIn: DewDock.docktileplugin
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
+    dependencies:
+      - target: Dew-macOS-DockTile
+        embed: true
+        copy:
+          destination: plugins
     entitlements:
       path: macOS/Dew.entitlements
       properties:
@@ -77,6 +84,25 @@ targets:
         DEVELOPMENT_TEAM: UTJ8CD785K
         ENABLE_HARDENED_RUNTIME: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  Dew-macOS-DockTile:
+    # Loaded by the Dock to show the chosen app icon while Dew isn't running.
+    type: bundle
+    platform: macOS
+    sources: [macOSDockTile]
+    info:
+      path: macOSDockTile/Info.plist
+      properties:
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        NSPrincipalClass: DewDockTilePlugIn
+    settings:
+      base:
+        PRODUCT_NAME: DewDock
+        WRAPPER_EXTENSION: docktileplugin
+        PRODUCT_BUNDLE_IDENTIFIER: com.automate.dew.docktile
+        DEVELOPMENT_TEAM: UTJ8CD785K
+        CODE_SIGN_STYLE: Automatic
+        SKIP_INSTALL: YES
   Dew-iOS:
     type: application
     platform: iOS

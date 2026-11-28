@@ -259,6 +259,8 @@ struct SpaceMenu: View {
 struct MoreMenu: View {
     @Environment(BrowserStore.self) private var store
     @Environment(\.horizontalSizeClass) private var sizeClass
+    /// Inside the address bar (iPhone Duo): a plain ⋯ rather than the circled button.
+    var inAddressBar = false
 
     var body: some View {
         let tab = store.selectedTab
@@ -282,6 +284,21 @@ struct MoreMenu: View {
                 }
             }
             Section {
+                // Switch space without the space button (Duo: it's not in the side column unless you add it).
+                Menu {
+                    ForEach(store.spaces) { space in
+                        Button { store.selectSpace(space.id) } label: {
+                            Label(space.name, systemImage: space.id == store.currentSpace.id && !store.isPrivate ? "checkmark" : space.symbol)
+                        }
+                    }
+                    Divider()
+                    if store.isPrivate {
+                        Button("Leave Private Browsing", systemImage: "eye") { store.exitPrivate() }
+                    }
+                    Button("New Space…", systemImage: "plus") { store.beginNewSpace() }
+                } label: {
+                    Label("Space: \(store.isPrivate ? "Private" : store.currentSpace.name)", systemImage: "person.crop.circle")
+                }
                 Button("Chat", systemImage: "sparkles") { store.isChatOpen = true }
                 Button("New Tab", systemImage: "plus") { store.showCommandBar(newTab: true) }
                 Button("New Private Tab", systemImage: "eye.slash") {
@@ -327,9 +344,14 @@ struct MoreMenu: View {
                 Button("Settings…", systemImage: "gearshape") { store.openSettings() }
             }
         } label: {
-            Image(systemName: "ellipsis.circle").frame(width: 44, height: 36)
+            if inAddressBar {
+                Image(systemName: "ellipsis").font(.system(size: 16, weight: .semibold)).frame(width: 44, height: 44)
+            } else {
+                Image(systemName: "ellipsis.circle").frame(width: 44, height: 36)
+            }
         }
         .menuOrder(.fixed)
+        .accessibilityLabel("More")
     }
 }
 

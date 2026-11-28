@@ -283,6 +283,9 @@ final class BrowserStore {
     func applyAppIcon() {
         #if os(macOS)
         NSApp.applicationIconImage = appIcon == .classic ? nil : NSImage(named: appIcon.previewName)
+        // Tells Dew's Dock tile plug-in, which keeps showing this icon once Dew has quit.
+        DistributedNotificationCenter.default().postNotificationName(.init("com.automate.dew.appIcon." + appIcon.rawValue),
+                                                                     object: nil, userInfo: nil, deliverImmediately: true)
         #else
         // The Search widget draws the same drop as the app icon.
         if Self.appearanceDefaults.string(forKey: "appIcon") != appIcon.rawValue {

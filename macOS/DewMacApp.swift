@@ -1,9 +1,20 @@
 import SwiftUI
+#if DIRECT
+import Sparkle
+#endif
 
 @main
 struct DewMacApp: App {
     @NSApplicationDelegateAdaptor private var appDelegate: AppDelegate
     @State private var store = BrowserStore()
+    #if DIRECT
+    /// The GitHub download updates itself (Sparkle): it checks the feed in Info.plist daily and installs new versions in
+    /// the background, ready the next time Dew opens. App Store copies are updated by the App Store instead.
+    /// Off in demo runs, unless `-DewUpdateTest YES` (testing an update against a local feed without your data).
+    private let updater = SPUStandardUpdaterController(
+        startingUpdater: !BrowserStore.isDemo || UserDefaults.standard.bool(forKey: "DewUpdateTest"),
+        updaterDelegate: nil, userDriverDelegate: nil)
+    #endif
 
     var body: some Scene {
         Window("Dew", id: "browser") {
@@ -21,7 +32,14 @@ struct DewMacApp: App {
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1280, height: 820)
-        .commands { BrowserCommands(store: store) }
+        .commands {
+            BrowserCommands(store: store)
+            #if DIRECT
+            CommandGroup(after: .appInfo) {
+                Button("Check for Updates…") { updater.checkForUpdates(nil) }
+            }
+            #endif
+        }
 
         Settings {
             SettingsView().environment(store)

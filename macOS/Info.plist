@@ -51,5 +51,15 @@
 	<array>
 		<string>com.local.dew.page</string>
 	</array>
+	<key>SUAutomaticallyUpdate</key>
+	<string>$(DEW_UPDATE_INSTALLER)</string>
+	<key>SUEnableAutomaticChecks</key>
+	<string>$(DEW_UPDATE_INSTALLER)</string>
+	<key>SUEnableInstallerLauncherService</key>
+	<string>$(DEW_UPDATE_INSTALLER)</string>
+	<key>SUFeedURL</key>
+	<string>$(DEW_UPDATE_FEED)</string>
+	<key>SUPublicEDKey</key>
+	<string>$(DEW_UPDATE_KEY)</string>
 </dict>
 </plist>

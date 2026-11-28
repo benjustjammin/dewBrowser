@@ -112,21 +112,25 @@ The rest of this file is notes on how Dew is put together, mostly so I can find 
 
 ## Making a Mac download
 
-The download on GitHub is signed with the team's cloud-managed Developer ID (no certificate needed on the Mac) and
-notarised through the Xcode account:
+The Mac app is built two ways from one template in `project.yml`: **Dew-macOS** for the App Store, and
+**Dew-macOS-Direct** for the GitHub download, which adds [Sparkle](https://sparkle-project.org) (2.10.1) so installed
+copies update themselves (Apple doesn't allow an updater in App Store apps). The Direct build checks
+`docs/appcast.xml` on GitHub Pages once a day, downloads new versions in the background and installs them when Dew
+quits; Dew › Check for Updates… checks now. Updates are signed with an EdDSA key in the login Keychain (account
+`dew`); its public half is `DEW_UPDATE_KEY` in `project.yml`, and Sparkle refuses anything not signed with it. Its
+installer runs outside the sandbox and reaches Dew through two `mach-lookup` exceptions in the Direct entitlements.
+
+To release: bump `CURRENT_PROJECT_VERSION`, commit, then
 
 ```sh
-xcodebuild archive -project Dew.xcodeproj -scheme Dew-macOS -configuration Release \
-  -archivePath /tmp/dewdist/Dew.xcarchive -allowProvisioningUpdates
-# ExportOptions.plist: method developer-id, destination upload, signingStyle automatic, teamID UTJ8CD785K
-xcodebuild -exportArchive -archivePath /tmp/dewdist/Dew.xcarchive -exportOptionsPlist ExportOptions.plist \
-  -exportPath /tmp/dewdist/export -allowProvisioningUpdates          # uploads to Apple's notary service
-xcodebuild -exportNotarizedApp -archivePath /tmp/dewdist/Dew.xcarchive -exportPath /tmp/dewdist/notarized   # once approved
+Tools/release-mac.sh "One or two lines on what's new."
+git push        # publishes the updated appcast to installed copies
 ```
 
-Then put `Dew.app` and an `Applications` link in a folder, `hdiutil create -volname Dew -srcfolder … -format UDZO Dew.dmg`,
-check it with `spctl -a -t exec -vv` and `xcrun stapler validate`, and attach it to a release as `Dew.dmg` (the README's
-link always points at the latest release's `Dew.dmg`).
+The script archives the Direct build, has Apple sign it with the team's cloud-managed Developer ID and notarise it,
+packs `Dew.dmg`, signs it for Sparkle, adds it to the appcast and creates the GitHub release (the README's link always
+serves the latest release's `Dew.dmg`). Testing an update without your data: build two Direct copies with
+`DEW_UPDATE_FEED` pointing at a local feed and run the older one with `-DewDemo YES -DewUpdateTest YES`.
 
 ## Screenshots and demo mode
 

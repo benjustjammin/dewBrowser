@@ -12,7 +12,7 @@ settings:
     # The version people see (CFBundleShortVersionString) and the build number (CFBundleVersion), for both
     # apps. Raise CURRENT_PROJECT_VERSION before every App Store Connect upload.
     MARKETING_VERSION: "1.1"
-    CURRENT_PROJECT_VERSION: "3.0"
+    CURRENT_PROJECT_VERSION: "3.1"
     DEAD_CODE_STRIPPING: YES
     # Xcode's recommended setting (Swift accessors for asset catalog colours and images).
     ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: YES
@@ -24,8 +24,12 @@ settings:
       # small as what people download. Crash symbols stay in the separate dSYM.
       DEPLOYMENT_POSTPROCESSING: YES
       STRIP_INSTALLED_PRODUCT: YES
-targets:
-  Dew-macOS:
+packages:
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    exactVersion: 2.10.1
+targetTemplates:
+  MacApp:
     type: application
     platform: macOS
     # A shared scheme, so Archive/Run work for everyone who clones the repo (Xcode's own are per-user).
@@ -50,13 +54,19 @@ targets:
         NSDockTilePlugIn: DewDock.docktileplugin
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
+        # Sparkle (the GitHub download's updater; empty in the App Store build, which has no updater).
+        SUFeedURL: "$(DEW_UPDATE_FEED)"
+        SUPublicEDKey: "$(DEW_UPDATE_KEY)"
+        SUEnableInstallerLauncherService: "$(DEW_UPDATE_INSTALLER)"
+        SUEnableAutomaticChecks: "$(DEW_UPDATE_INSTALLER)"
+        SUAutomaticallyUpdate: "$(DEW_UPDATE_INSTALLER)"
     dependencies:
       - target: Dew-macOS-DockTile
         embed: true
         copy:
           destination: plugins
     entitlements:
-      path: macOS/Dew.entitlements
+      path: macOS/${target_name}.entitlements
       properties:
         com.apple.security.app-sandbox: true
         com.apple.security.network.client: true
@@ -84,6 +94,28 @@ targets:
         DEVELOPMENT_TEAM: UTJ8CD785K
         ENABLE_HARDENED_RUNTIME: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+targets:
+  # The App Store build.
+  Dew-macOS:
+    templates: [MacApp]
+  # The GitHub download (Developer ID): the same app plus Sparkle, which updates it automatically. Apple doesn't allow
+  # an updater in App Store apps, so it's only here.
+  Dew-macOS-Direct:
+    templates: [MacApp]
+    dependencies:
+      - package: Sparkle
+    entitlements:
+      properties:
+        # Sparkle's installer runs outside the sandbox and talks to Dew through these two services.
+        com.apple.security.temporary-exception.mach-lookup.global-name:
+          - $(PRODUCT_BUNDLE_IDENTIFIER)-spks
+          - $(PRODUCT_BUNDLE_IDENTIFIER)-spki
+    settings:
+      base:
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) DIRECT"
+        DEW_UPDATE_FEED: https://benjustjammin.github.io/dewBrowser/appcast.xml
+        DEW_UPDATE_KEY: vn0Y075HPPBM565wH46ANvZssAC8c7hbnNabiI5K/Aw=
+        DEW_UPDATE_INSTALLER: "YES"
   Dew-macOS-DockTile:
     # Loaded by the Dock to show the chosen app icon while Dew isn't running.
     type: bundle

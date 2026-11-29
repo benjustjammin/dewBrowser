@@ -27,6 +27,7 @@ struct DewMacApp: App {
                 .modifier(SettingsOpener(store: store))
                 .modifier(HandoffModifier(store: store))
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
+                    if store.closeTabsOnQuit { store.closeUnpinnedTabs() }
                     store.saveNow(final: true)
                 }
         }
@@ -366,10 +367,11 @@ struct BrowserCommands: Commands {
         tab.setZoom(webView.pageZoom + delta)
     }
 
+    /// ⇧⌘C: the page's clean link (tracking and share-junk removed).
     private func copySelectedURL() {
-        guard let url = store.selectedTab?.url else { return }
+        guard let url = store.selectedTab?.url, !(store.selectedTab?.isInternalPage ?? false) else { return }
         NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(url.absoluteString, forType: .string)
+        NSPasteboard.general.setString(URLInput.cleanLink(url).absoluteString, forType: .string)
     }
 }
 

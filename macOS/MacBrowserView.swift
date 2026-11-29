@@ -960,6 +960,8 @@ private struct AddressField: View {
     @State private var draft = ""
     @State private var selection: TextSelection?
     @State private var completion = InlineCompletion()
+    @State private var hovering = false
+    @State private var copied = false
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -1000,6 +1002,31 @@ private struct AddressField: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
             .onTapGesture { store.focusAddress() }
+            .onHover { hovering = $0 }
+            .overlay(alignment: .trailing) {
+                // Quick actions on hover: copy the clean link, or share it.
+                if hovering || copied, let tab, let url = tab.url, !tab.isInternalPage {
+                    let link = URLInput.cleanLink(url)
+                    HStack(spacing: 2) {
+                        Button {
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(link.absoluteString, forType: .string)
+                            copied = true
+                            Task { try? await Task.sleep(for: .seconds(1.2)); copied = false }
+                        } label: {
+                            Image(systemName: copied ? "checkmark" : "link").frame(width: 24, height: 22)
+                        }
+                        .help(copied ? "Copied" : "Copy link (⇧⌘C): \(link.absoluteString)")
+                        ShareLink(item: link) { Image(systemName: "square.and.arrow.up").frame(width: 24, height: 22) }
+                            .help("Share")
+                    }
+                    .buttonStyle(StripButtonStyle())
+                    .font(.system(size: 12, weight: .medium))
+                    .onHover { if $0 { hovering = true } }
+                    .transition(.opacity)
+                }
+            }
+            .animation(.easeOut(duration: 0.12), value: hovering || copied)
         }
     }
 

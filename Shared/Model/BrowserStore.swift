@@ -189,6 +189,25 @@ final class BrowserStore {
         didSet { UserDefaults.standard.set(middleClickAddsToGroup, forKey: "middleClickAddsToGroup") }
     }
 
+    /// Two-finger swipe (trackpad) or one-finger swipe (Magic Mouse) goes back and forward. On by default.
+    var swipeToNavigate = UserDefaults.standard.object(forKey: "swipeToNavigate") as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(swipeToNavigate, forKey: "swipeToNavigate")
+            for tab in tabs { tab.loadedWebView?.allowsBackForwardNavigationGestures = swipeToNavigate }
+        }
+    }
+
+    /// Close tabs when Dew quits (pinned tabs stay). Off by default. On iOS, where apps aren't quit as such, it happens
+    /// when Dew next starts fresh.
+    var closeTabsOnQuit = UserDefaults.standard.bool(forKey: "closeTabsOnQuit") {
+        didSet { UserDefaults.standard.set(closeTabsOnQuit, forKey: "closeTabsOnQuit") }
+    }
+
+    /// Closes every unpinned tab, in every space (Close tabs when Dew quits).
+    func closeUnpinnedTabs() {
+        for tab in tabs where !tab.isPinned { close(tab, remember: false) }
+    }
+
     /// Mac: tabs stay hidden until the pointer reaches the window's left edge (sidebar) or top edge (strip).
     var autoHideTabs = UserDefaults.standard.bool(forKey: "autoHideTabs") {
         didSet { UserDefaults.standard.set(autoHideTabs, forKey: "autoHideTabs") }
@@ -363,7 +382,10 @@ final class BrowserStore {
     static let isDemo = UserDefaults.standard.bool(forKey: "DewDemo")
 
     init() {
-        if Self.isDemo { loadDemo() } else { load() }
+        if Self.isDemo { loadDemo() } else {
+            load()
+            if closeTabsOnQuit { closeUnpinnedTabs() }   // also covers a force quit or iOS closing Dew
+        }
         decideWelcome(firstRun: spaces.isEmpty)
         if spaces.isEmpty {
             spaces = Space.makeDefault()

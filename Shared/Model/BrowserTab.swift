@@ -91,7 +91,7 @@ final class BrowserTab: NSObject, Identifiable {
         #endif
         webView.navigationDelegate = self
         webView.uiDelegate = self
-        webView.allowsBackForwardNavigationGestures = true
+        webView.allowsBackForwardNavigationGestures = store?.swipeToNavigate ?? true
         webView.isInspectable = true
         #if os(macOS)
         webView.allowsMagnification = true

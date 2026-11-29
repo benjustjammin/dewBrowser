@@ -43,6 +43,17 @@ struct GeneralSettingsView: View {
             }
             #endif
             Section {
+                Toggle("Close tabs when Dew quits", isOn: $store.closeTabsOnQuit)
+            } footer: {
+                #if os(macOS)
+                Text("Every unpinned tab closes when you quit, so Dew starts fresh next time. Pinned tabs stay.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                #else
+                Text("Every unpinned tab closes when Dew starts fresh (after you swipe it away, or iOS closes it), not just when you switch apps. Pinned tabs stay.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                #endif
+            }
+            Section {
                 Picker("Suspend unused tabs", selection: $store.tabSuspension) {
                     ForEach(TabSuspension.allCases) { Text($0.title).tag($0) }
                 }
@@ -51,6 +62,12 @@ struct GeneralSettingsView: View {
                     .font(.footnote).foregroundStyle(.secondary)
             }
             #if os(macOS)
+            Section {
+                Toggle("Swipe to go back and forward", isOn: $store.swipeToNavigate)
+            } footer: {
+                Text("Swipe left or right with two fingers on the trackpad, or one finger on a Magic Mouse. It follows System Settings › Trackpad › More Gestures › Swipe between pages.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
             Section {
                 Picker("Middle-click a link or bookmark", selection: $store.middleClickAddsToGroup) {
                     Text("Opens a new tab").tag(false)

@@ -4,6 +4,15 @@
     <title>Dew</title>
     <link>https://github.com/benjustjammin/dewBrowser</link>
     <item>
+      <title>Dew 1.1 (3.2)</title>
+      <sparkle:version>3.2</sparkle:version>
+      <sparkle:shortVersionString>1.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.4</sparkle:minimumSystemVersion>
+      <description>Copy a clean link or share the page from the address bar (hover over it), turn trackpad swipe back and forward on or off, and optionally close tabs when Dew quits (Settings › General).</description>
+      <pubDate>Sun, 29 Nov 2026 19:42:17 -0000</pubDate>
+      <enclosure url="https://github.com/benjustjammin/dewBrowser/releases/download/v1.1-3.2/Dew.dmg" sparkle:edSignature="n5V1ry75YlgqvdOVj6t6Vm31K1JbmZVOOxW6xCbI17eeUqGIR6/oCbep714otPmRzcc3/jIF21LSGqBqWqKRDw==" length="4360394" type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Dew 1.1 (3.1)</title>
       <sparkle:version>3.1</sparkle:version>
       <sparkle:shortVersionString>1.1</sparkle:shortVersionString>

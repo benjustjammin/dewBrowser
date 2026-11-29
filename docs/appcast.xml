@@ -4,6 +4,15 @@
     <title>Dew</title>
     <link>https://github.com/benjustjammin/dewBrowser</link>
     <item>
+      <title>Dew 1.1 (3.3)</title>
+      <sparkle:version>3.3</sparkle:version>
+      <sparkle:shortVersionString>1.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.4</sparkle:minimumSystemVersion>
+      <description>Bookmarks are safer: iCloud sync now asks before removing several at once, and Dew keeps backups you can restore from Settings › General › Restore Bookmarks.</description>
+      <pubDate>Sun, 29 Nov 2026 20:15:10 -0000</pubDate>
+      <enclosure url="https://github.com/benjustjammin/dewBrowser/releases/download/v1.1-3.3/Dew.dmg" sparkle:edSignature="tYsl4vymZsDs1v+Q5IZzBqWjKvLTFQq1bUZRqS4PqkOk0UUuN8B7TK8pRgrsj/knK5WqsM0D7Fe2vTDMLcVBCA==" length="4416308" type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Dew 1.1 (3.2)</title>
       <sparkle:version>3.2</sparkle:version>
       <sparkle:shortVersionString>1.1</sparkle:shortVersionString>

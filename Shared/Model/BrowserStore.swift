@@ -868,6 +868,22 @@ final class BrowserStore {
         // An iCloud with no bookmarks at all is a new or reset store, not "everything was deleted elsewhere":
         // this device's bookmarks go up rather than being removed.
         let known = remote.isEmpty ? [] : syncedBookmarkKeys
+        // Sync never removes many bookmarks at once by itself (a reset iCloud, or a device that lost its data, looks
+        // just like "everything was deleted"): those are held, and you're asked (`bookmarkSyncQuestion`).
+        let approved = approvedCloudDeletes
+        approvedCloudDeletes = []
+        let localNow = Dictionary(syncedBookmarks().map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
+        let remoteNow = Dictionary(remote.map { ($0.key, $0) }, uniquingKeysWith: { a, b in a.modified >= b.modified ? a : b })
+        let goneThere = localNow.filter { remoteNow[$0.key] == nil && known.contains($0.key) }.map(\.value)
+        let goneHere = remoteNow.filter { localNow[$0.key] == nil && known.contains($0.key) && !approved.contains($0.key) }.map(\.value)
+        func isMass(_ count: Int, of total: Int) -> Bool { count >= 5 || (count >= 2 && count == total) }
+        let holdThere = isMass(goneThere.count, of: localNow.count)
+        let holdHere = isMass(goneHere.count, of: remoteNow.count)
+        if (holdThere || holdHere) && bookmarkSyncQuestion == nil {
+            bookmarkSyncQuestion = BookmarkSyncQuestion(goneElsewhere: holdThere ? goneThere : [], goneHere: holdHere ? goneHere : [])
+        }
+        let held = Set((holdThere ? goneThere : []).map(\.key) + (holdHere ? goneHere : []).map(\.key))
+        if !goneThere.isEmpty && !holdThere { backUpBookmarks(force: true) }   // before sync removes any here
         let remoteByKey = Dictionary(remote.map { ($0.key, $0) }, uniquingKeysWith: { a, b in a.modified >= b.modified ? a : b })
         var localByKey = Dictionary(syncedBookmarks().map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
         var save: [SyncedBookmark] = []
@@ -884,6 +900,8 @@ final class BrowserStore {
                 } else {
                     save.append(local)
                 }
+            } else if held.contains(item.key) {
+                continue                                  // waiting for your answer
             } else if known.contains(item.key) {
                 delete.append(item.key)                  // deleted on this device
             } else {
@@ -893,7 +911,9 @@ final class BrowserStore {
             }
         }
         for (key, local) in localByKey where remoteByKey[key] == nil {
-            if known.contains(key) {
+            if held.contains(key) {
+                continue                                  // waiting for your answer
+            } else if known.contains(key) {
                 removeLocalBookmark(local)                // deleted on another device
                 localByKey[key] = nil
                 changed = true
@@ -902,10 +922,88 @@ final class BrowserStore {
             }
         }
         if changed { setNeedsSave() }
-        return (save, delete, Set(localByKey.keys))
+        // Held ones stay "known", so they're asked about again rather than quietly resolved.
+        return (save, delete, Set(localByKey.keys).union(held))
+    }
+
+    /// iCloud would remove many bookmarks at once: what, waiting for you to say Remove or Keep.
+    var bookmarkSyncQuestion: BookmarkSyncQuestion?
+    /// Cloud deletions you approved, carried out at the next sync.
+    @ObservationIgnored private var approvedCloudDeletes: Set<String> = []
+
+    /// Your answer to `bookmarkSyncQuestion`. Remove applies the deletions (after a backup); Keep brings everything
+    /// back on both sides.
+    func answerBookmarkSync(remove: Bool) {
+        guard let question = bookmarkSyncQuestion else { return }
+        bookmarkSyncQuestion = nil
+        if remove {
+            backUpBookmarks(force: true)
+            question.goneElsewhere.forEach(removeLocalBookmark)
+            approvedCloudDeletes = Set(question.goneHere.map(\.key))
+        } else {
+            question.goneHere.forEach(addLocalBookmark)                                       // back on this device
+            syncedBookmarkKeys.subtract(question.goneElsewhere.map(\.key))                   // re-uploaded as new
+        }
+        cloudSync.bookmarksChanged = true
+        setNeedsSave()
     }
 
     func commitSyncedBookmarkKeys(_ keys: Set<String>) { syncedBookmarkKeys = keys }
+
+
+    // MARK: Bookmark backups
+
+    /// Snapshots of your bookmarks (newest 10), taken at most hourly while they change, and always before sync removes
+    /// any. Settings › General › Restore Bookmarks adds back whatever's missing from one.
+    struct BookmarkBackup: Codable, Identifiable {
+        struct Entry: Codable { var spaceID: UUID; var spaceName: String; var title: String; var url: URL; var faviconURL: URL? }
+        var date: Date
+        var entries: [Entry]
+        var id: Date { date }
+    }
+
+    private static var backupFolder: URL { stateURL.deletingLastPathComponent().appending(path: "Bookmark Backups", directoryHint: .isDirectory) }
+
+    func bookmarkBackups() -> [BookmarkBackup] {
+        let files = (try? FileManager.default.contentsOfDirectory(at: Self.backupFolder, includingPropertiesForKeys: nil)) ?? []
+        return files.compactMap { try? JSONDecoder().decode(BookmarkBackup.self, from: Data(contentsOf: $0)) }.sorted { $0.date > $1.date }
+    }
+
+    func backUpBookmarks(force: Bool = false) {
+        guard !Self.isDemo, !bookmarks.isEmpty else { return }
+        let entries = bookmarks.map { bookmark in
+            BookmarkBackup.Entry(spaceID: bookmark.spaceID, spaceName: spaces.first { $0.id == bookmark.spaceID }?.name ?? "",
+                                 title: bookmark.title, url: bookmark.url, faviconURL: bookmark.faviconURL)
+        }
+        let existing = bookmarkBackups()
+        if let latest = existing.first {
+            let same = Set(latest.entries.map { "\($0.spaceID)|\($0.url)" }) == Set(entries.map { "\($0.spaceID)|\($0.url)" })
+            if same || (!force && Date().timeIntervalSince(latest.date) < 3600) { return }
+        }
+        try? FileManager.default.createDirectory(at: Self.backupFolder, withIntermediateDirectories: true)
+        let backup = BookmarkBackup(date: .now, entries: entries)
+        let name = "\(Int(backup.date.timeIntervalSince1970)).json"
+        try? JSONEncoder().encode(backup).write(to: Self.backupFolder.appending(path: name), options: .atomic)
+        for old in existing.dropFirst(9) {
+            try? FileManager.default.removeItem(at: Self.backupFolder.appending(path: "\(Int(old.date.timeIntervalSince1970)).json"))
+        }
+    }
+
+    /// Adds back the bookmarks from `backup` that aren't here now (in their space, or the current one if it's gone).
+    /// Returns how many came back.
+    @discardableResult
+    func restore(_ backup: BookmarkBackup) -> Int {
+        var added = 0
+        for entry in backup.entries {
+            let space = spaces.first { $0.id == entry.spaceID }
+                ?? spaces.first { $0.name.localizedCaseInsensitiveCompare(entry.spaceName) == .orderedSame } ?? currentSpace
+            guard !bookmarks.contains(where: { $0.spaceID == space.id && $0.url == entry.url }) else { continue }
+            bookmarks.append(Bookmark(spaceID: space.id, title: entry.title, url: entry.url, faviconURL: entry.faviconURL, modified: .now))
+            added += 1
+        }
+        if added > 0 { setNeedsSave() }
+        return added
+    }
 
     private func space(named name: String, color: String, symbol: String) -> Space {
         if let existing = spaces.first(where: { $0.name.localizedCaseInsensitiveCompare(name) == .orderedSame }) { return existing }
@@ -1556,6 +1654,7 @@ final class BrowserStore {
                                groups: groups.filter { !isPrivate($0.spaceID) })
         guard let data = try? JSONEncoder().encode(state) else { return }
         try? data.write(to: Self.stateURL, options: .atomic)
+        backUpBookmarks()
     }
 }
 

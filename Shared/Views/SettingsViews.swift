@@ -2,6 +2,7 @@ import SwiftUI
 
 struct GeneralSettingsView: View {
     @Environment(BrowserStore.self) private var store
+    @State private var restoredCount: Int?
     @AppStorage(SearchEngine.defaultsKey) private var searchEngine = SearchEngine.google.rawValue
 
     var body: some View {
@@ -83,6 +84,24 @@ struct GeneralSettingsView: View {
                 }
             }
             #endif
+            Section {
+                let backups = store.bookmarkBackups()
+                Menu("Restore Bookmarks") {
+                    ForEach(backups) { backup in
+                        Button("\(backup.date.formatted(date: .abbreviated, time: .shortened)) · \(backup.entries.count) bookmarks") {
+                            restoredCount = store.restore(backup)
+                        }
+                    }
+                    if backups.isEmpty { Text("No backups yet") }
+                }
+                if let restoredCount {
+                    Text(restoredCount == 0 ? "Nothing to restore: those bookmarks are all here." : "Restored \(restoredCount) bookmark\(restoredCount == 1 ? "" : "s").")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            } footer: {
+                Text("Dew keeps the last 10 copies of your bookmarks. Restoring adds back any that are missing; nothing is removed.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
             Section {
                 Toggle("Show tabs from my other devices", isOn: Bindable(store.cloudSync).isEnabled)
                 Toggle("Sync bookmarks and spaces", isOn: Bindable(store.cloudSync).syncBookmarks)

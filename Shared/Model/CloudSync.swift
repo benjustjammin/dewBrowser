@@ -49,6 +49,29 @@ struct SyncedBookmark: Equatable {
     }
 }
 
+
+/// Bookmarks iCloud would remove in bulk, held until you decide (see BrowserStore.reconcileBookmarks).
+struct BookmarkSyncQuestion: Identifiable {
+    let id = UUID()
+    /// Here, but deleted on another device (or missing from iCloud).
+    var goneElsewhere: [SyncedBookmark]
+    /// In iCloud, but no longer here.
+    var goneHere: [SyncedBookmark]
+
+    var title: String {
+        let count = goneElsewhere.count + goneHere.count
+        return "Remove \(count) bookmark\(count == 1 ? "" : "s")?"
+    }
+
+    var message: String {
+        let names = (goneElsewhere + goneHere).prefix(3).map { "“\($0.title)”" }.joined(separator: ", ")
+        let more = goneElsewhere.count + goneHere.count > 3 ? " and others" : ""
+        return goneElsewhere.isEmpty
+            ? "\(names)\(more) are in iCloud but no longer on this device. Remove them from iCloud and your other devices too, or bring them back here?"
+            : "iCloud says \(names)\(more) were deleted on another device. Remove them here too, or keep them everywhere? A backup is kept either way."
+    }
+}
+
 /// "Tabs from your other devices" over iCloud (CloudKit private database, the user's own account).
 /// Each device writes one record with its open tabs (never private ones) and reads everyone else's.
 /// Records live in a custom zone and are fetched as zone changes, so no CloudKit indexes are needed.

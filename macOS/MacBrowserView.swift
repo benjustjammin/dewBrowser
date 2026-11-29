@@ -111,6 +111,7 @@ struct MacBrowserView: View {
         .animation(.easeOut(duration: 0.12), value: store.commandBar?.id)
         .tint(space.color)
         .sheet(item: $store.spaceEditor) { SpaceEditorView(state: $0) }
+        .modifier(BookmarkSyncAlert())
         .sheet(isPresented: $store.isImporting) { ImportView() }
         .sheet(isPresented: $store.showsWelcome, onDismiss: { store.finishWelcome() }) { WelcomeView() }
         // Private browsing: dark chrome, like Safari's private windows.

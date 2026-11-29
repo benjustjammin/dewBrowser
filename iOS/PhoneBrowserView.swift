@@ -64,6 +64,7 @@ struct PhoneBrowserView: View {
         // Private browsing: dark chrome.
         .environment(\.colorScheme, store.isPrivate ? .dark : colorScheme)
         .tint(store.isPrivate ? Color.white : space.color)  // private's grey accent would look disabled
+        .modifier(BookmarkSyncAlert())
         // While the tab grid is up it presents the editor itself.
         .sheet(item: showingTabs ? .constant(nil) : $store.spaceEditor) { state in
             SpaceEditorView(state: state)

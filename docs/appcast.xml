@@ -4,6 +4,16 @@
     <title>Dew</title>
     <link>https://github.com/benjustjammin/dewBrowser</link>
     <item>
+      <title>Dew 1.1 (3.7)</title>
+      <sparkle:version>3.7</sparkle:version>
+      <sparkle:shortVersionString>1.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.4</sparkle:minimumSystemVersion>
+      <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+      <description>New app icons, in the same style as Dew Mail&#x27;s: warm cream and charcoal tiles. Ink is now the dark one; the black drop is called Mono.</description>
+      <pubDate>Mon, 30 Nov 2026 17:05:01 -0000</pubDate>
+      <enclosure url="https://github.com/benjustjammin/dewBrowser/releases/download/v1.1-3.7/Dew.dmg" sparkle:edSignature="qPkEpkzcmT/zaXwrS7qyLB1NdVlfusa27UshYSfC+iTi97ToH6p+e/k70KVbJJQsfD8q5c+LwHqaq3c40QNBDA==" length="3172315" type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Dew 1.1 (3.6)</title>
       <sparkle:version>3.6</sparkle:version>
       <sparkle:shortVersionString>1.1</sparkle:shortVersionString>

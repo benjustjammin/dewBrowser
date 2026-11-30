@@ -1204,6 +1204,9 @@ final class BrowserStore {
 
     /// Dew's page scripts (site colour, password autofill, cookie banners), all in Dew's own JS world.
     private func installUserScripts(into content: WKUserContentController) {
+        // JSON responses shown pretty-printed (does nothing on other pages).
+        content.addUserScript(WKUserScript(source: JSONViewer.script, injectionTime: .atDocumentEnd,
+                                           forMainFrameOnly: true, in: .defaultClient))
         content.addUserScript(WKUserScript(source: ThemeColorHandler.script, injectionTime: .atDocumentEnd,
                                            forMainFrameOnly: true, in: .defaultClient))
         content.addUserScript(WKUserScript(source: PasswordAutofillHandler.script, injectionTime: .atDocumentEnd,

@@ -4,6 +4,15 @@
     <title>Dew</title>
     <link>https://github.com/benjustjammin/dewBrowser</link>
     <item>
+      <title>Dew 1.1 (3.4)</title>
+      <sparkle:version>3.4</sparkle:version>
+      <sparkle:shortVersionString>1.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.4</sparkle:minimumSystemVersion>
+      <description>JSON Pretty print pages.</description>
+      <pubDate>Mon, 30 Nov 2026 10:03:17 -0000</pubDate>
+      <enclosure url="https://github.com/benjustjammin/dewBrowser/releases/download/v1.1-3.4/Dew.dmg" sparkle:edSignature="7aZTK8tH8RVvhP9ZjPu1BX7cwx4VboL1cLJE9jPFjMPRCJnjiRBM81O5sEAjdjym+pymVr5NBWco0ifBSfefDQ==" length="4419315" type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Dew 1.1 (3.3)</title>
       <sparkle:version>3.3</sparkle:version>
       <sparkle:shortVersionString>1.1</sparkle:shortVersionString>

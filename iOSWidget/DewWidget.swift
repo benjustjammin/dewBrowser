@@ -151,6 +151,6 @@ struct DewSearchWidgetView: View {
 #Preview(as: .systemMedium) {
     DewSearchWidget()
 } timeline: {
-    Provider.Entry(date: .now, appearance: .light, style: .bead)
+    Provider.Entry(date: .now, appearance: .light, style: .ink)
     Provider.Entry(date: .now, appearance: .dark, style: .halo)
 }

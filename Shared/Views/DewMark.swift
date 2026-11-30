@@ -4,15 +4,15 @@ import SwiftUI
 /// the "water" and lowers its reflection by the same amount (a mirror), fading it as the gap grows.
 struct DewMark: View {
     enum Style {
-        case classic, ink, bead, halo
+        /// `classic`: the blue drop (Classic and Ink icons); `ink`: a solid drop in the text colour (Mono); `halo`.
+        case classic, ink, halo
 
         /// The drop for an app icon choice (`AppIconChoice`'s raw value), so the widget can match the app icon too.
         init(appIcon: String) {
             switch appIcon {
-            case "ink": self = .ink
-            case "bead": self = .bead
+            case "mono", "bead": self = .ink
             case "haloDark", "haloLight": self = .halo
-            default: self = .classic
+            default: self = .classic   // classic and ink both have the blue drop
             }
         }
     }
@@ -67,21 +67,6 @@ struct DewMark: View {
             // The Halo icons: just the drop's rainbow outline, so it suits light and dark pages alike.
             // Drawn inside the shape, so the reflection's clip never cuts the outline.
             DropShape().strokeBorder(Self.halo, style: StrokeStyle(lineWidth: size * 0.17, lineJoin: .round))
-        case .bead:
-            // The Bead icon: the drop with a small bead cut out near the bottom left.
-            DropShape().fill(.primary)
-                .mask {
-                    GeometryReader { proxy in
-                        let r = proxy.size.width * 0.112
-                        Rectangle()
-                            .overlay {
-                                Circle().frame(width: r * 2, height: r * 2)
-                                    .position(x: proxy.size.width * 0.335, y: proxy.size.height * 0.846)
-                                    .blendMode(.destinationOut)
-                            }
-                            .compositingGroup()
-                    }
-                }
         }
     }
 }

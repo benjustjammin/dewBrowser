@@ -8,9 +8,10 @@ import UIKit
 import WidgetKit
 #endif
 
-/// The app icon (Settings → Appearance): the classic blue drop, or one of the alternatives.
+/// The app icon (Settings → Appearance): the classic blue drop, or one of the alternatives. The same set, on the same
+/// warm tiles, as Dew Mail's.
 enum AppIconChoice: String, CaseIterable, Identifiable {
-    case classic, ink, bead, haloDark, haloLight
+    case classic, ink, mono, haloLight, haloDark
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -286,9 +287,11 @@ final class BrowserStore {
     var appIcon: AppIconChoice = {
         #if os(iOS)
         let current = UIApplication.shared.alternateIconName   // iOS remembers it; follow that
+        if current == "AppIcon-Bead" { return .mono }          // Bead was retired; Mono is the nearest
         return AppIconChoice.allCases.first { $0.iconName == current } ?? .classic
         #else
-        return AppIconChoice(rawValue: UserDefaults.standard.string(forKey: "appIcon") ?? "") ?? .classic
+        let saved = UserDefaults.standard.string(forKey: "appIcon") ?? ""
+        return AppIconChoice(rawValue: saved == "bead" ? "mono" : saved) ?? .classic
         #endif
     }() {
         didSet {

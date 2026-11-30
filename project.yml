@@ -12,7 +12,7 @@ settings:
     # The version people see (CFBundleShortVersionString) and the build number (CFBundleVersion), for both
     # apps. Raise CURRENT_PROJECT_VERSION before every App Store Connect upload.
     MARKETING_VERSION: "1.1"
-    CURRENT_PROJECT_VERSION: "3.4"
+    CURRENT_PROJECT_VERSION: "3.5"
     DEAD_CODE_STRIPPING: YES
     # Xcode's recommended setting (Swift accessors for asset catalog colours and images).
     ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: YES
@@ -85,6 +85,8 @@ targetTemplates:
         keychain-access-groups: [$(AppIdentifierPrefix)com.local.dew]
     settings:
       base:
+        # Apple silicon only: Intel code would roughly double the app (Sparkle's own framework stays universal).
+        ARCHS: arm64
         PRODUCT_NAME: Dew
         PRODUCT_BUNDLE_IDENTIFIER: com.automate.dew
         # Xcode-managed signing (team UTJ8CD785K): iCloud needs a provisioning profile. The identity
@@ -130,6 +132,7 @@ targets:
     settings:
       base:
         PRODUCT_NAME: DewDock
+        ARCHS: arm64
         WRAPPER_EXTENSION: docktileplugin
         PRODUCT_BUNDLE_IDENTIFIER: com.automate.dew.docktile
         DEVELOPMENT_TEAM: UTJ8CD785K

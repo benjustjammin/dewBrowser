@@ -63,6 +63,7 @@ item = f'''    <item>
       <sparkle:version>{build}</sparkle:version>
       <sparkle:shortVersionString>{version}</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>15.4</sparkle:minimumSystemVersion>
+      <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
       <description>{html.escape(notes)}</description>
       <pubDate>{email.utils.formatdate()}</pubDate>
       <enclosure url="https://github.com/benjustjammin/dewBrowser/releases/download/{tag}/Dew.dmg" {signature} type="application/octet-stream"/>
@@ -75,6 +76,6 @@ EOF
 
 gh release create $TAG $WORK/Dew.dmg --repo $REPO --title "Dew $VERSION ($BUILD)" --notes "$NOTES
 
-Version $VERSION ($BUILD), for macOS 15.4 or later on Apple silicon or Intel. Signed with a Developer ID and notarised by Apple. Copies from 1.1 (3.1) on update themselves." --target main --latest
+Version $VERSION ($BUILD), for macOS 15.4 or later on Apple silicon Macs. Signed with a Developer ID and notarised by Apple. Copies from 1.1 (3.1) on update themselves." --target main --latest
 git add docs/appcast.xml && git commit -q -m "Appcast: Dew $VERSION ($BUILD)"
 echo "Released $TAG. Push to publish the update to installed copies: git push"

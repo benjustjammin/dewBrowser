@@ -71,11 +71,13 @@ the Home Screen, and passwords from Apple's Passwords app or 1Password fill as t
 
 | | Size |
 |---|---|
-| Mac app (Apple silicon and Intel) | 5.8 MB |
-| iPhone and iPad app | 3.1 MB (the App Store download is smaller) |
+| Mac app, App Store | 3.2 MB |
+| Mac app, GitHub download | 6.0 MB (3.2 MB of Dew, plus Sparkle, which keeps it up to date) |
+| iPhone and iPad app | 3.2 MB (the App Store download is smaller) |
 | Dia, for comparison | about 1.3 GB |
 
-No third-party code and no bundled browser engine: it uses the one already on your Mac or iPhone.
+No bundled browser engine: Dew uses the one already on your Mac or iPhone. The only outside code is Sparkle, the
+updater, and only in the GitHub download.
 
 ## Privacy
 
@@ -86,7 +88,7 @@ goes through your own iCloud. Chat only sends what you ask, to the provider you 
 ## Getting it
 
 **Mac:** [download Dew](https://github.com/benjustjammin/dewBrowser/releases/latest/download/Dew.dmg) (3.4 MB), open it
-and drag Dew into Applications. It needs macOS 15.4 or later and runs on Apple silicon and Intel. It's signed and
+and drag Dew into Applications. It needs macOS 15.4 or later on an Apple silicon Mac (M1 or later). It's signed and
 notarised by Apple, so it opens like any other app. New versions are posted on the
 [releases page](https://github.com/benjustjammin/dewBrowser/releases).
 

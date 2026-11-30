@@ -11,12 +11,16 @@ import WidgetKit
 /// The app icon (Settings → Appearance): the classic blue drop, or one of the alternatives. The same set, on the same
 /// warm tiles, as Dew Mail's.
 enum AppIconChoice: String, CaseIterable, Identifiable {
-    case classic, ink, mono, haloLight, haloDark
+    case classic, ink, mono, haloLight, haloDark, spectrumLight, spectrumDark, spectrumHaloLight, spectrumHaloDark
     var id: String { rawValue }
     var title: String {
         switch self {
         case .haloDark: "Halo Dark"
         case .haloLight: "Halo Light"
+        case .spectrumLight: "Spectrum"
+        case .spectrumDark: "Spectrum Dark"
+        case .spectrumHaloLight: "Spectrum Halo"
+        case .spectrumHaloDark: "Spectrum Halo Dark"
         default: rawValue.capitalized
         }
     }

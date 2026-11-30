@@ -6,7 +6,7 @@ import AppKit
 /// remembers it and draws it. "classic" goes back to the bundle's own icon.
 @objc(DewDockTilePlugIn)
 final class DewDockTilePlugIn: NSObject, NSDockTilePlugIn {
-    private static let choices = ["classic", "ink", "mono", "haloLight", "haloDark"]
+    private static let choices = ["classic", "ink", "mono", "haloLight", "haloDark", "spectrumLight", "spectrumDark", "spectrumHaloLight", "spectrumHaloDark"]
     /// The Dock's own preferences domain for this plug-in (the Dock isn't sandboxed; Dew can't write here).
     private let defaults = UserDefaults(suiteName: "com.automate.dew.docktile")
     private var tile: NSDockTile?

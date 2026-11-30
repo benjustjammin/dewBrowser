@@ -11,7 +11,7 @@ struct DewMark: View {
         init(appIcon: String) {
             switch appIcon {
             case "mono", "bead": self = .ink
-            case "haloDark", "haloLight": self = .halo
+            case "haloDark", "haloLight", "spectrumLight", "spectrumDark", "spectrumHaloLight", "spectrumHaloDark": self = .halo
             default: self = .classic   // classic and ink both have the blue drop
             }
         }

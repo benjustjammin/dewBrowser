@@ -4,6 +4,16 @@
     <title>Dew</title>
     <link>https://github.com/benjustjammin/dewBrowser</link>
     <item>
+      <title>Dew 1.1 (3.5)</title>
+      <sparkle:version>3.5</sparkle:version>
+      <sparkle:shortVersionString>1.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.4</sparkle:minimumSystemVersion>
+      <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+      <description>Dew is now Apple Silicon only. Sorry, but I want the smallest build I can get and Intel gets dropped due to my obsession.</description>
+      <pubDate>Mon, 30 Nov 2026 10:46:03 -0000</pubDate>
+      <enclosure url="https://github.com/benjustjammin/dewBrowser/releases/download/v1.1-3.5/Dew.dmg" sparkle:edSignature="qG88yQC65VarucFlGsbE0Z/+d8FMnAn3gVnN+RbrDa0AQ7luc70sg5HyB7juPPMOK2+BvGT0SW/0n8b3ngu0Dg==" length="3117417" type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Dew 1.1 (3.4)</title>
       <sparkle:version>3.4</sparkle:version>
       <sparkle:shortVersionString>1.1</sparkle:shortVersionString>

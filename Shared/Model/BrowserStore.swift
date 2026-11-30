@@ -711,6 +711,17 @@ final class BrowserStore {
         setNeedsSave()
     }
 
+    /// A tab dragged past the last one: to the end of the unpinned tabs, out of any group.
+    func moveTabToEnd(_ tab: BrowserTab) {
+        guard let from = tabs.firstIndex(where: { $0 === tab }) else { return }
+        tabs.remove(at: from)
+        let last = tabs.lastIndex { $0.spaceID == tab.spaceID } ?? tabs.count - 1
+        tabs.insert(tab, at: min(last + 1, tabs.count))
+        tab.isPinned = false
+        detachFromGroup(tab)
+        setNeedsSave()
+    }
+
     /// Moves `tab` to just after `anchor` in the tab order (used to keep groups together).
     func place(_ tab: BrowserTab, after anchor: BrowserTab) {
         guard tab !== anchor, let from = tabs.firstIndex(where: { $0 === tab }) else { return }

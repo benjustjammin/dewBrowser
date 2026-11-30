@@ -41,6 +41,17 @@ extension BrowserStore {
         if let group = group(containing: source.id) { add(tab, to: group.id) } else { newGroup(with: [source, tab]) }
     }
 
+    /// A tab dropped onto another in the tab strip: joins that tab's group, or the two make a new one.
+    func group(_ tab: BrowserTab, droppedOn target: BrowserTab) {
+        guard tab !== target, tab.spaceID == target.spaceID, !target.isPinned else { return }
+        if let existing = group(containing: target.id) {
+            if existing.tabIDs.contains(tab.id) { return }
+            add(tab, to: existing.id)
+        } else {
+            newGroup(with: [target, tab])
+        }
+    }
+
     /// Moves a tab (and its split partners) into a group, after the group's last tab.
     func add(_ tab: BrowserTab, to groupID: UUID) {
         guard let target = groups.first(where: { $0.id == groupID }), target.spaceID == tab.spaceID else { return }

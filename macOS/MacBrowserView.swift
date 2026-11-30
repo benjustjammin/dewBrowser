@@ -205,6 +205,7 @@ private struct TrafficLightAligner: NSViewRepresentable {
 
 struct TabStrip: View {
     @Environment(BrowserStore.self) private var store
+    @State private var drag = TabStripDrag()
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
@@ -212,6 +213,18 @@ struct TabStrip: View {
             SpaceCapsule()
             TabRow()
             TabListMenu()
+        }
+        .coordinateSpace(name: TabStripDrag.space)
+        .environment(drag)
+        .background(WindowFinder { drag.window = $0 })
+        // Where a dragged tab will land.
+        .overlay(alignment: .topLeading) {
+            if let x = drag.markerX {
+                Capsule().fill(Color.accentColor)
+                    .frame(width: 3, height: stripItemHeight - 8)
+                    .offset(x: x - 1.5, y: stripItemCenterY - (stripItemHeight - 8) / 2)
+                    .allowsHitTesting(false)
+            }
         }
         .padding(.top, stripItemCenterY - stripItemHeight / 2)
         .padding(.trailing, 10)
@@ -299,7 +312,7 @@ private struct SpaceCapsule: View {
                     .onTapGesture { store.select(tab) }
                     .help(tab.displayTitle)
                     .contextMenu { TabMenu(tab: tab) }
-                    .tabDragAndDrop(tab)
+                    .stripDrag(tab)
             }
         }
         .padding(.trailing, pinned.isEmpty ? 0 : 3)
@@ -536,7 +549,7 @@ private struct TabItem: View {
         }
         .help(tab.displayTitle)
         .contextMenu { TabMenu(tab: tab) }
-        .tabDragAndDrop(tab)
+        .stripDrag(tab)
         .animation(.easeOut(duration: 0.12), value: showsClose)
     }
 
@@ -813,6 +826,156 @@ struct TabMenu: View {
         Divider()
         Button("Close Tab") { store.close(tab) }
     }
+}
+
+// MARK: - Dragging tabs in the strip
+
+/// Hands back the window a view is in (once it's in one).
+private struct WindowFinder: NSViewRepresentable {
+    let found: (NSWindow) -> Void
+
+    func makeNSView(context: Context) -> Finder { Finder(found: found) }
+    func updateNSView(_ view: Finder, context: Context) {}
+
+    final class Finder: NSView {
+        let found: (NSWindow) -> Void
+        init(found: @escaping (NSWindow) -> Void) { self.found = found; super.init(frame: .zero) }
+        required init?(coder: NSCoder) { nil }
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let window { found(window) }
+        }
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }   // never in the way of clicks
+    }
+}
+
+/// Dragging a tab in the strip. The strip sits in the window's title bar, where a drag on anything that only takes
+/// clicks moves the window instead, so tabs have their own drag gesture: the tab follows the pointer, a marker shows
+/// where it'll land, and dropping it on the middle of another tab puts the two in a group (or adds it to that tab's).
+@MainActor @Observable
+final class TabStripDrag {
+    static let space = "tabStrip"
+
+    enum Target: Equatable {
+        case before(UUID)   // into the gap before this tab
+        case end            // after the last tab
+        case group(UUID)    // onto this tab: group with it
+    }
+
+    private(set) var draggingID: UUID?
+    private(set) var translation: CGFloat = 0
+    private(set) var target: Target?
+    /// The browser window. macOS decides "move the window" the moment you press in the title-bar area (where the strip
+    /// is), before any gesture sees it; so while the pointer is over a tab the window isn't movable, and the press
+    /// goes to the tab. Off the tabs, the strip drags the window as usual.
+    @ObservationIgnored weak var window: NSWindow?
+    @ObservationIgnored private var tabsUnderPointer = 0
+
+    func pointer(overTab inside: Bool) {
+        tabsUnderPointer = max(0, tabsUnderPointer + (inside ? 1 : -1))
+        updateMovable()
+    }
+
+    private func updateMovable() {
+        window?.isMovable = tabsUnderPointer == 0 && draggingID == nil
+    }
+    /// Each tab's place in the strip (pinned and regular), as laid out.
+    @ObservationIgnored var frames: [UUID: CGRect] = [:]
+
+    /// The insertion marker's position, when the drop would move rather than group.
+    var markerX: CGFloat? {
+        switch target {
+        case .before(let id): frames[id].map { $0.minX }
+        case .end: frames.filter { $0.key != draggingID }.values.map(\.maxX).max()
+        default: nil
+        }
+    }
+
+    func update(_ tab: BrowserTab, location: CGPoint, translation: CGFloat, store: BrowserStore) {
+        if draggingID == nil { draggingID = tab.id; updateMovable() }
+        self.translation = translation
+        let others = frames.filter { $0.key != tab.id }.sorted { $0.value.minX < $1.value.minX }
+        guard let first = others.first, let last = others.last else { target = nil; return }
+        if location.x > last.value.maxX { target = .end; return }
+        if location.x < first.value.minX { target = .before(first.key); return }
+        guard let index = others.firstIndex(where: { $0.value.minX <= location.x && location.x <= $0.value.maxX }) else { return }
+        let (id, frame) = others[index]
+        let position = (location.x - frame.minX) / max(frame.width, 1)
+        let overTab = store.tabs.first { $0.id == id }
+        if (0.28...0.72).contains(position), let overTab, !overTab.isPinned {
+            target = .group(id)
+        } else if position < 0.5 {
+            target = .before(id)
+        } else {
+            target = index + 1 < others.count ? .before(others[index + 1].key) : .end
+        }
+    }
+
+    func finish(store: BrowserStore) {
+        defer {
+            withAnimation(.snappy(duration: 0.2)) {
+                draggingID = nil
+                translation = 0
+                target = nil
+            }
+            updateMovable()
+        }
+        guard let id = draggingID, let tab = store.tabs.first(where: { $0.id == id }) else { return }
+        withAnimation(.snappy(duration: 0.22)) {
+            switch target {
+            case .group(let otherID):
+                if let other = store.tabs.first(where: { $0.id == otherID }) { store.group(tab, droppedOn: other) }
+            case .before(let otherID):
+                if otherID != id, let other = store.tabs.first(where: { $0.id == otherID }) { store.moveTab(tab, before: other) }
+            case .end:
+                store.moveTabToEnd(tab)
+            case nil:
+                break
+            }
+        }
+    }
+}
+
+private struct StripDrag: ViewModifier {
+    @Environment(BrowserStore.self) private var store
+    @Environment(TabStripDrag.self) private var drag: TabStripDrag?
+    let tab: BrowserTab
+
+    func body(content: Content) -> some View {
+        if let drag {
+            let dragging = drag.draggingID == tab.id
+            content
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(TabStripDrag.space)) } action: { drag.frames[tab.id] = $0 }
+                .onDisappear { drag.frames[tab.id] = nil }
+                // Dropping here groups the two: say so.
+                .overlay {
+                    if drag.target == .group(tab.id) {
+                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .fill(Color.accentColor.opacity(0.12))
+                            .strokeBorder(Color.accentColor, lineWidth: 2)
+                            .padding(2)
+                            .allowsHitTesting(false)
+                    }
+                }
+                .onHover { drag.pointer(overTab: $0) }
+                .offset(x: dragging ? drag.translation : 0)
+                .opacity(dragging ? 0.9 : 1)
+                .shadow(color: .black.opacity(dragging ? 0.18 : 0), radius: 8, y: 2)
+                .zIndex(dragging ? 1 : 0)
+                .gesture(
+                    DragGesture(minimumDistance: 5, coordinateSpace: .named(TabStripDrag.space))
+                        .onChanged { value in drag.update(tab, location: value.location, translation: value.translation.width, store: store) }
+                        .onEnded { _ in drag.finish(store: store) }
+                )
+        } else {
+            content.tabDragAndDrop(tab)
+        }
+    }
+}
+
+extension View {
+    /// The tab strip's drag: move a tab by dragging, or drop it on another to group them.
+    func stripDrag(_ tab: BrowserTab) -> some View { modifier(StripDrag(tab: tab)) }
 }
 
 extension View {

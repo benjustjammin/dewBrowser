@@ -27,6 +27,8 @@ if [[ ! -x $TOOLS/bin/sign_update ]]; then
 fi
 
 xcodegen generate >/dev/null
+# Xcode's archive cache sometimes goes bad between releases ("accessing build database … disk I/O error"); start clean.
+rm -rf ~/Library/Developer/Xcode/DerivedData/Dew-*/Build/Intermediates.noindex/ArchiveIntermediates
 xcodebuild archive -project Dew.xcodeproj -scheme Dew-macOS-Direct -configuration Release \
   -archivePath $WORK/Dew.xcarchive -allowProvisioningUpdates -quiet
 APP=$WORK/Dew.xcarchive/Products/Applications/Dew.app

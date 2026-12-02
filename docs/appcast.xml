@@ -4,6 +4,16 @@
     <title>Dew</title>
     <link>https://github.com/benjustjammin/dewBrowser</link>
     <item>
+      <title>Dew 1.1 (3.9)</title>
+      <sparkle:version>3.9</sparkle:version>
+      <sparkle:shortVersionString>1.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.4</sparkle:minimumSystemVersion>
+      <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+      <description>Small fixes and tidying.</description>
+      <pubDate>Wed, 02 Dec 2026 22:20:36 -0000</pubDate>
+      <enclosure url="https://github.com/benjustjammin/dewBrowser/releases/download/v1.1-3.9/Dew.dmg" sparkle:edSignature="/mCGsdy5Ak9JH1JsH5SfKrx3lX0PnNrbC85fjhptvLgr9oAirILQH09Op1A2NhRtRax2HWuzxTjKrKxHhKNaBA==" length="3558495" type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Dew 1.1 (3.8)</title>
       <sparkle:version>3.8</sparkle:version>
       <sparkle:shortVersionString>1.1</sparkle:shortVersionString>

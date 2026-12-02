@@ -82,8 +82,8 @@ final class CloudSync {
     private static let recordType = "DeviceSession"
     private static let bookmarkType = "Bookmark"
 
-    /// Which iCloud environment this build uses: Xcode builds talk to Development; the GitHub download, TestFlight and
-    /// the App Store to Production. They hold different data, so each keeps its own record of what's been synced.
+    /// Which iCloud environment this build uses: the Mac's Xcode builds talk to Development; the GitHub download, the
+    /// iPhone (always, Xcode builds too), TestFlight and the App Store to Production. They hold different data, so each keeps its own record of what's been synced.
     static let environment: String = {
         #if os(macOS)
         if let task = SecTaskCreateFromSelf(nil),
@@ -92,7 +92,7 @@ final class CloudSync {
         }
         return "Development"
         #else
-        return Bundle.main.path(forResource: "embedded", ofType: "mobileprovision") != nil ? "Development" : "Production"
+        return "Production"   // the iOS entitlements pin it (project.yml), Xcode builds included
         #endif
     }()
 

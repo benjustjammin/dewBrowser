@@ -182,6 +182,9 @@ targets:
         # The container keeps its original name (users never see it), so synced data carries over.
         com.apple.developer.icloud-container-identifiers: [iCloud.com.local.dew]
         com.apple.developer.icloud-services: [CloudKit]
+        # Always the live iCloud store, even run from Xcode, so the iPhone sees the Mac's tabs and bookmarks (the Mac's
+        # download uses it; Xcode builds would otherwise use the separate test store).
+        com.apple.developer.icloud-container-environment: Production
         # Chat's API keys are shared between the Mac and iOS apps through iCloud Keychain.
         # Kept from the original com.local.dew ID, so saved API keys and the passwords key stay readable.
         keychain-access-groups: [$(AppIdentifierPrefix)com.local.dew]

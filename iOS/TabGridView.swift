@@ -118,6 +118,8 @@ private struct TabCard: View {
     let tab: BrowserTab
     let isSelected: Bool
     let tint: Color
+    /// The title bar and the picture.
+    static let height: CGFloat = 32 + 180
 
     var body: some View {
         VStack(spacing: 0) {
@@ -157,35 +159,35 @@ private struct TabCard: View {
     }
 }
 
-/// Flick a card up to close its tab, like the iPhone's app switcher. Only an upward, mostly vertical drag counts,
-/// so scrolling the deck sideways still works.
-private struct SwipeUpToClose: ViewModifier {
+/// Flick a card up to close its tab, like the iPhone's app switcher. Each card is a little vertical scroll view of
+/// its own rather than carrying a drag gesture: the system then tells an upward flick from a sideways scroll itself,
+/// and the deck's sideways scrolling stays as smooth as any other (a drag gesture on every card made it heavy).
+private struct FlickUpToClose: ViewModifier {
+    let height: CGFloat
     let close: () -> Void
-    @State private var lift: CGFloat = 0
+    @State private var lifted: CGFloat = 0
+    @State private var closing = false
 
     func body(content: Content) -> some View {
-        content
-            .offset(y: lift)
-            .opacity(1 - min(Double(-lift) / 400, 0.6))
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 12)
-                    .onChanged { drag in
-                        guard abs(drag.translation.height) > abs(drag.translation.width) else { return }
-                        lift = min(drag.translation.height, 0)
-                    }
-                    .onEnded { drag in
-                        let flung = drag.predictedEndTranslation.height < -260 || drag.translation.height < -120
-                        if flung && lift < 0 {
-                            withAnimation(.easeIn(duration: 0.18)) { lift = -700 }
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
-                                close()
-                                lift = 0
-                            }
-                        } else {
-                            withAnimation(.spring(duration: 0.3)) { lift = 0 }
-                        }
-                    }
-            )
+        ScrollView(.vertical, showsIndicators: false) {
+            content
+                .frame(height: height)
+                .offset(y: closing ? -800 : 0)
+                .opacity(closing ? 0 : 1 - min(Double(lifted) / 300, 0.6))
+        }
+        .frame(height: height)
+        .scrollBounceBehavior(.always, axes: .vertical)   // the card can be pulled up, then springs back
+        .scrollClipDisabled()
+        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in
+            lifted = max(y, 0)
+        }
+        .onScrollPhaseChange { old, new, context in
+            guard old == .interacting, new != .interacting, !closing else { return }
+            let flung = (context.velocity?.dy ?? 0) > 900   // points a second, upward
+            guard lifted > 70 || flung else { return }
+            withAnimation(.easeIn(duration: 0.18)) { closing = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { close() }
+        }
     }
 }
 
@@ -214,7 +216,7 @@ private struct TabDeck<Menu: View>: View {
                         .scrollTransition(.interactive, axis: .horizontal) { card, phase in
                             card.scaleEffect(1 - min(abs(phase.value), 1) * 0.06)
                         }
-                        .modifier(SwipeUpToClose { withAnimation(.snappy) { store.close(tab) } })
+                        .modifier(FlickUpToClose(height: TabCard.height) { withAnimation(.snappy) { store.close(tab) } })
                         .zIndex(Double(tabs.count - abs(index - selectedIndex)))
                         .onTapGesture { open(tab) }
                         .contextMenu { menu(tab) }

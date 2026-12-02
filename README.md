@@ -243,13 +243,9 @@ accepts. Sites using Sourcepoint in a cross-origin frame (e.g. spiegel.de) aren'
 ## Default browser
 
 Mac: **Set Dew as Default Browser…** appears in the Dew menu (and Settings → General) when it isn't the default;
-macOS asks to confirm. iOS: ⋯ → Set as Default Browser… opens Settings; iOS only lists Dew there once Apple grants the
-managed `com.apple.developer.web-browser` entitlement. The iOS app already meets Apple's requirements (declares `http`
-and `https`, uses WKWebView, opens with an address field, opens links directly, no Universal Links or restricted
-privacy keys). To finish: request the entitlement at https://developer.apple.com/contact/request/default-browser-entitlement/
-(team UTJ8CD785K, bundle ID com.automate.dew); once approved, enable it for the App ID in Certificates, Identifiers & Profiles,
-add `com.apple.developer.web-browser: true` to the iOS entitlements in `project.yml`, and rebuild. Adding it before approval
-breaks signing.
+macOS asks to confirm. iOS: ⋯ → Set as Default Browser… opens Settings, where Dew is listed under Default Browser App.
+Apple granted the managed `com.apple.developer.web-browser` entitlement (team UTJ8CD785K, bundle ID com.automate.dew);
+it's enabled for the App ID and in the iOS entitlements in `project.yml`, and also lets passkeys work in web pages.
 
 ## Private browsing
 
@@ -492,7 +488,5 @@ playing audio/video or using the camera/microphone are skipped.
 
 ### Waiting on Apple
 
-- **iOS default browser and passkeys**: the `com.apple.developer.web-browser` entitlement (requested). Once granted,
-  add it to the iOS entitlements in `project.yml`; it also enables passkeys in web pages.
 - **Mac passkeys**: the `com.apple.developer.web-browser.public-key-credential` entitlement (macOS Browsers Passkeys
   form; Apple grants it to organisation accounts).

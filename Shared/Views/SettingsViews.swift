@@ -18,7 +18,7 @@ struct GeneralSettingsView: View {
                 }
             } footer: {
                 #if os(iOS)
-                Text("Opens Settings, where you choose Default Browser App. Dew is listed there once Apple approves its browser entitlement.")
+                Text("Opens Settings, where you choose Dew under Default Browser App.")
                     .font(.footnote).foregroundStyle(.secondary)
                 #endif
             }

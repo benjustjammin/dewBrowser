@@ -187,6 +187,9 @@ targets:
         keychain-access-groups: [$(AppIdentifierPrefix)com.local.dew]
         # Shared with the Search widget (its Light / Dark / Auto buttons).
         com.apple.security.application-groups: [group.com.automate.dew]
+        # Apple granted the default browser entitlement: iOS lists Dew under Default Browser App (and passkeys work
+        # in web pages).
+        com.apple.developer.web-browser: true
     settings:
       base:
         PRODUCT_NAME: Dew

@@ -14,6 +14,22 @@ struct SpaceEditorView: View {
     }
 
     var body: some View {
+        #if os(iOS)
+        // A sheet on iPhone: titled, and scrolling if the screen is short (the folded Duo), so nothing is squashed.
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                Text(isNew ? "New Space" : "Edit Space").font(.headline).frame(maxWidth: .infinity)
+                form
+            }
+            .padding(.top, 8)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        #else
+        form
+        #endif
+    }
+
+    private var form: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(spacing: 12) {
                 SpaceBadge(space: space, size: 40)

@@ -109,7 +109,7 @@ private struct SpaceChips: View {
             .padding(.vertical, 6)
         }
         .background(.bar)
-        .sheet(item: Bindable(store).spaceEditor) { SpaceEditorView(state: $0).presentationDetents([.medium, .large]) }
+        .sheet(item: Bindable(store).spaceEditor) { SpaceEditorView(state: $0).presentationDetents([.large]) }
     }
 }
 
@@ -148,11 +148,12 @@ private struct TabCard: View {
                 }
                 .clipped()
         }
-        .background(Color(uiColor: .systemBackground))
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
             .strokeBorder(isSelected ? tint : .clear, lineWidth: 2.5))
-        .shadow(color: .black.opacity(0.16), radius: 12, x: -2, y: 4)
+        // The shadow comes from the card's shape, not its contents: far cheaper to draw while the deck scrolls.
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(uiColor: .systemBackground))
+            .shadow(color: .black.opacity(0.16), radius: 12, x: -2, y: 4))
     }
 }
 
@@ -188,14 +189,16 @@ private struct SwipeUpToClose: ViewModifier {
     }
 }
 
-/// Tabs as an overlapping deck of cards (current tab on top), scrolling sideways and always inside the
-/// screen edges. Tap a card to switch to it; long-press for more.
+/// Tabs as an overlapping deck of cards (current tab on top), scrolling sideways. It settles with a card in the
+/// middle (never half off the edge), opens on the current tab, and cards ease slightly smaller away from the middle.
+/// Only the cards on screen are drawn. Tap a card to switch to it; long-press for more.
 private struct TabDeck<Menu: View>: View {
     @Environment(BrowserStore.self) private var store
     @Environment(\.horizontalSizeClass) private var sizeClass
     let tint: Color
     let open: (BrowserTab) -> Void
     @ViewBuilder let menu: (BrowserTab) -> Menu
+    @State private var centred: BrowserTab.ID?
 
     var body: some View {
         let tabs = store.orderedTabs
@@ -203,26 +206,28 @@ private struct TabDeck<Menu: View>: View {
         let cardWidth: CGFloat = sizeClass == .regular ? 300 : 220
         // Each card covers the previous one by a quarter of its width.
         let overlap = cardWidth * 0.25
-        ScrollViewReader { scroller in
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: -overlap) {
-                    ForEach(Array(tabs.enumerated()), id: \.element.id) { index, tab in
-                        TabCard(tab: tab, isSelected: index == selectedIndex, tint: tint)
-                            .frame(width: cardWidth)
-                            .modifier(SwipeUpToClose { withAnimation(.snappy) { store.close(tab) } })
-                            .zIndex(Double(tabs.count - abs(index - selectedIndex)))
-                            .onTapGesture { open(tab) }
-                            .contextMenu { menu(tab) }
-                            .id(tab.id)
-                    }
+        ScrollView(.horizontal, showsIndicators: false) {
+            LazyHStack(spacing: -overlap) {
+                ForEach(Array(tabs.enumerated()), id: \.element.id) { index, tab in
+                    TabCard(tab: tab, isSelected: index == selectedIndex, tint: tint)
+                        .frame(width: cardWidth)
+                        .scrollTransition(.interactive, axis: .horizontal) { card, phase in
+                            card.scaleEffect(1 - min(abs(phase.value), 1) * 0.06)
+                        }
+                        .modifier(SwipeUpToClose { withAnimation(.snappy) { store.close(tab) } })
+                        .zIndex(Double(tabs.count - abs(index - selectedIndex)))
+                        .onTapGesture { open(tab) }
+                        .contextMenu { menu(tab) }
+                        .id(tab.id)
                 }
-                .padding(.horizontal, 20)
-                .padding(.vertical, 18)
-                .animation(.snappy, value: tabs.map(\.id))
             }
-            .onAppear {
-                if tabs.indices.contains(selectedIndex) { scroller.scrollTo(tabs[selectedIndex].id, anchor: .center) }
-            }
+            .scrollTargetLayout()
+            .padding(.vertical, 18)
+            .animation(.snappy, value: tabs.map(\.id))
         }
+        .contentMargins(.horizontal, 20, for: .scrollContent)
+        .scrollTargetBehavior(.viewAligned(limitBehavior: .never))
+        .scrollPosition(id: $centred, anchor: .center)
+        .onAppear { if tabs.indices.contains(selectedIndex) { centred = tabs[selectedIndex].id } }
     }
 }

@@ -68,7 +68,7 @@ struct PhoneBrowserView: View {
         // While the tab grid is up it presents the editor itself.
         .sheet(item: showingTabs ? .constant(nil) : $store.spaceEditor) { state in
             SpaceEditorView(state: state)
-                .presentationDetents([.medium, .large])
+                .presentationDetents([.large])
                 .environment(store)
         }
         .sheet(isPresented: showingTabs ? .constant(false) : $store.isManagingSpaces) {

@@ -4,6 +4,16 @@
     <title>Dew</title>
     <link>https://github.com/benjustjammin/dewBrowser</link>
     <item>
+      <title>Dew 1.1 (4.0)</title>
+      <sparkle:version>4.0</sparkle:version>
+      <sparkle:shortVersionString>1.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.4</sparkle:minimumSystemVersion>
+      <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+      <description>Tabs and bookmarks sync with Dew on iPhone.</description>
+      <pubDate>Wed, 02 Dec 2026 22:27:54 -0000</pubDate>
+      <enclosure url="https://github.com/benjustjammin/dewBrowser/releases/download/v1.1-4.0/Dew.dmg" sparkle:edSignature="4EZLtfCbN1tW74aQvOhBajrz48+JvPjEpImnukc6oPhQf+l15ZZV7qbjRpvv/ihR+cpb8xMfefDWfcPgu2QrBg==" length="3558453" type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Dew 1.1 (3.9)</title>
       <sparkle:version>3.9</sparkle:version>
       <sparkle:shortVersionString>1.1</sparkle:shortVersionString>

@@ -4,6 +4,16 @@
     <title>Dew</title>
     <link>https://github.com/benjustjammin/dewBrowser</link>
     <item>
+      <title>Dew 1.1 (4.1)</title>
+      <sparkle:version>4.1</sparkle:version>
+      <sparkle:shortVersionString>1.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.4</sparkle:minimumSystemVersion>
+      <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+      <description>Save cards and addresses, and fill in checkout and delivery forms (Settings › Cards &amp; Addresses).</description>
+      <pubDate>Fri, 04 Dec 2026 16:26:59 -0000</pubDate>
+      <enclosure url="https://github.com/benjustjammin/dewBrowser/releases/download/v1.1-4.1/Dew.dmg" sparkle:edSignature="/m3k7XD2HVwbHsL+AjB/FMHTqqIbdBVbef8W6vLLcrvFRd9ACcZjL9e8R96Zmqrl6F1+DFRUdhxFKvsPySIcBw==" length="3492474" type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Dew 1.1 (4.0)</title>
       <sparkle:version>4.0</sparkle:version>
       <sparkle:shortVersionString>1.1</sparkle:shortVersionString>

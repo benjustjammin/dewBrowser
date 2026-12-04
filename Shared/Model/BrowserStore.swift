@@ -157,11 +157,15 @@ final class BrowserStore {
     let downloads = DownloadManager()
     let contentBlocker = ContentBlocker()
     let passwords = PasswordStore()
+    /// Saved cards and addresses, for checkout and delivery forms.
+    let autofill = AutofillStore()
     let cloudSync = CloudSync()
     /// The Chat panel's conversation (one per window; never saved).
     let chat = ChatSession()
     var isChatOpen = false
     var pendingLogin: PendingLogin?
+    /// A card or address a form just sent: "Save card?" / "Save address?".
+    var pendingAutofill: PendingAutofill?
 
     /// iOS: where the address bar goes (automatic = toolbar on iPhone Duo and iPad, bottom bar on iPhone).
     var addressBarPosition = AddressBarPosition(rawValue: UserDefaults.standard.string(forKey: "addressBarPosition") ?? "") ?? .automatic {
@@ -378,6 +382,7 @@ final class BrowserStore {
 
     @ObservationIgnored private lazy var themeHandler = ThemeColorHandler(store: self)
     @ObservationIgnored private lazy var autofillHandler = PasswordAutofillHandler(store: self)
+    @ObservationIgnored private lazy var formHandler = FormAutofillHandler(store: self)
 
     private(set) var closedTabs: [TabRecord] = []
     @ObservationIgnored private var dataStores: [UUID: WKWebsiteDataStore] = [:]
@@ -1209,6 +1214,7 @@ final class BrowserStore {
         installUserScripts(into: content)
         content.add(themeHandler, contentWorld: .defaultClient, name: ThemeColorHandler.name)
         content.add(autofillHandler, contentWorld: .defaultClient, name: PasswordAutofillHandler.name)
+        content.add(formHandler, contentWorld: .defaultClient, name: FormAutofillHandler.name)
         #if os(macOS)
         content.add(ContextLinkHandler(), contentWorld: .defaultClient, name: ContextLinkHandler.name)
         #endif
@@ -1229,6 +1235,9 @@ final class BrowserStore {
                                            forMainFrameOnly: true, in: .defaultClient))
         content.addUserScript(WKUserScript(source: PasswordAutofillHandler.script, injectionTime: .atDocumentEnd,
                                            forMainFrameOnly: true, in: .defaultClient))
+        // Cards and addresses: every frame, as card fields often sit in the payment provider's (Stripe's…).
+        content.addUserScript(WKUserScript(source: FormAutofillHandler.script, injectionTime: .atDocumentEnd,
+                                           forMainFrameOnly: false, in: .defaultClient))
         // Darken pages: at document start, so it's ready before the page first paints.
         content.addUserScript(WKUserScript(source: DarkPages.script(enabled: darkenPages), injectionTime: .atDocumentStart,
                                            forMainFrameOnly: true, in: .defaultClient))
@@ -1439,6 +1448,17 @@ final class BrowserStore {
         }
         _ = try? await webView.callAsyncJavaScript("window.__dewSetLogins && window.__dewSetLogins(list)",
                                                    arguments: ["list": list], contentWorld: .defaultClient)
+    }
+
+    func resolvePendingAutofill(save: Bool) {
+        guard let pending = pendingAutofill else { return }
+        if save {
+            switch pending.item {
+            case .card(let card): autofill.save(card, fromForm: true)
+            case .address(let address): autofill.save(address, fromForm: true)
+            }
+        }
+        pendingAutofill = nil
     }
 
     func resolvePendingLogin(save: Bool, never: Bool = false) {

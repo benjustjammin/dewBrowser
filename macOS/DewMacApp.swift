@@ -64,6 +64,7 @@ struct SettingsView: View {
         Section(id: "appearance", title: "Appearance", symbol: "paintbrush"),
         Section(id: "spaces", title: "Spaces", symbol: "person.2"),
         Section(id: "passwords", title: "Passwords", symbol: "key"),
+        Section(id: "autofill", title: "Cards & Addresses", symbol: "creditcard"),
         Section(id: "privacy", title: "Privacy", symbol: "hand.raised"),
         Section(id: "ai", title: "AI Chat", symbol: "sparkles"),
         Section(id: "extensions", title: "Extensions", symbol: "puzzlepiece.extension"),
@@ -90,6 +91,7 @@ struct SettingsView: View {
                 switch selection {
                 case "spaces": SpacesListView()
                 case "passwords": PasswordsSettingsView()
+                case "autofill": AutofillSettingsView()
                 case "privacy": PrivacySettingsView()
                 case "ai": AISettingsView()
                 case "extensions": ExtensionsSettingsView()

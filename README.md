@@ -387,6 +387,18 @@ and/or history. Bookmarks come from Dia's bookmarks bar (folders flattened) with
 visit counts and dates (most recent 5,000 per profile). Cookies and passwords can't be imported: Dia encrypts them
 with a key in its own Keychain item, which a sandboxed app can't read. Code: `macOS/DiaImporter.swift`.
 
+## Cards and addresses
+
+Settings → Cards & Addresses. Saved on this device only (not synced), in an AES-GCM encrypted file whose key is in the
+Keychain (`Shared/Model/AutofillStore.swift`); a card's security code is never saved. Clicking into a checkout or
+delivery field shows saved cards (for card fields) or addresses (for the rest) in a dropdown; picking one fills the whole
+form (name, address lines, town, county, postcode, country, email, phone; or card number, name and expiry). Card
+numbers reach the page only after Touch ID / Face ID, and only into the frame they were picked in. The script runs in
+every frame, as card fields are often in the payment provider's (Stripe's…); fields are found by `autocomplete`, then by
+their names, labels and placeholders. Sending a form with a new card (Luhn-checked) or address offers to save it
+(never in private browsing). Limits: payment forms that split number, expiry and code across separate frames only fill
+the frame you picked in.
+
 ## Passwords
 
 Settings → Passwords (Touch ID / password to view). Saved per space, in one AES-GCM encrypted file whose key

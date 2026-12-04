@@ -40,6 +40,9 @@ struct MacBrowserView: View {
                     if let pending = store.pendingLogin, pending.tabID == store.selectedTab?.id {
                         SaveLoginBar(pending: pending)
                         Divider().opacity(0.5)
+                    } else if let pending = store.pendingAutofill, pending.tabID == store.selectedTab?.id {
+                        SaveAutofillBar(pending: pending)
+                        Divider().opacity(0.5)
                     }
                     if store.siteColor == nil {
                         Divider().opacity(0.5)
@@ -1227,6 +1230,30 @@ private struct SaveLoginBar: View {
         }
         .font(.callout)
         .controlSize(.small)
+        .padding(.horizontal, 12)
+        .frame(height: 38)
+    }
+}
+
+/// "Save card?" / "Save address?" after a form with a new one is sent.
+private struct SaveAutofillBar: View {
+    @Environment(BrowserStore.self) private var store
+    let pending: PendingAutofill
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: { if case .card = pending.item { return "creditcard.fill" } else { return "mappin.and.ellipse" } }())
+                .foregroundStyle(.secondary)
+            Text(pending.question.replacingOccurrences(of: "?", with: "") + " ") + Text(pending.summary).bold() + Text("?")
+            Spacer(minLength: 8)
+            Button("Not Now") { store.resolvePendingAutofill(save: false) }
+            Button(pending.isUpdate ? "Update" : "Save") { store.resolvePendingAutofill(save: true) }
+                .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.defaultAction)
+        }
+        .font(.callout)
+        .controlSize(.small)
+        .lineLimit(1)
         .padding(.horizontal, 12)
         .frame(height: 38)
     }

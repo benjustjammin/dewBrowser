@@ -94,6 +94,14 @@ struct PhoneBrowserView: View {
                 Text(pending.username.isEmpty ? pending.host : "\(pending.username) on \(pending.host)")
             }
         }
+        .alert(store.pendingAutofill?.question ?? "",
+               isPresented: Binding(get: { store.pendingAutofill != nil && store.pendingAutofill?.tabID == store.selectedTab?.id },
+                                    set: { if !$0 { store.pendingAutofill = nil } })) {
+            Button(store.pendingAutofill?.isUpdate == true ? "Update" : "Save") { store.resolvePendingAutofill(save: true) }
+            Button("Not Now", role: .cancel) { store.resolvePendingAutofill(save: false) }
+        } message: {
+            Text(store.pendingAutofill?.summary ?? "")
+        }
         .task {
             // Debug: `-DewShowTabs YES` opens the tab view at launch (device/simulator testing).
             if UserDefaults.standard.bool(forKey: "DewShowTabs") { showingTabs = true }
@@ -422,6 +430,7 @@ struct SettingsSheet: View {
                 Section {
                     row("spaces", "Spaces", "square.stack.3d.up.fill", .indigo)
                     row("passwords", "Passwords", "key.fill", .orange)
+                    row("autofill", "Cards & Addresses", "creditcard.fill", .teal)
                     row("privacy", "Privacy & Ad Blocking", "hand.raised.fill", .green)
                 }
                 Section {
@@ -445,6 +454,7 @@ struct SettingsSheet: View {
                 switch page {
                 case "spaces": SpacesListView().navigationTitle("Spaces").toolbar { EditButton() }
                 case "passwords": PasswordsSettingsView().navigationTitle("Passwords")
+                case "autofill": AutofillSettingsView().navigationTitle("Cards & Addresses")
                 case "privacy": PrivacySettingsView().navigationTitle("Privacy & Ad Blocking")
                 case "ai": AISettingsView().navigationTitle("AI Chat")
                 case "appearance": AppearanceSettingsView().navigationTitle("Appearance & Layout")

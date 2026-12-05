@@ -407,6 +407,18 @@ struct PhoneStartPage: View {
                     }
                     .padding(.horizontal, 24)
                 }
+                // What's open on your Mac, under the bookmarks.
+                if !store.isPrivate, !store.cloudSync.remoteDevices.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("From Your Other Devices").font(.headline).padding(.horizontal, 8)
+                        RemoteTabsView(limitPerSpace: 4)
+                    }
+                    .padding(12)
+                    .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .padding(.horizontal, 16)
+                    .padding(.top, 28)
+                    .padding(.bottom, 24)
+                }
             }
             .frame(maxWidth: .infinity)
         }

@@ -1554,6 +1554,23 @@ private struct StartPage: View {
                     .padding(.horizontal, 24)
                     .padding(.top, 28)
                 }
+                // What's open on your iPhone (and other Macs), under the bookmarks.
+                if !store.isPrivate, !store.cloudSync.remoteDevices.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("From Your Other Devices").font(.callout.weight(.semibold)).padding(.horizontal, 8)
+                        ScrollView {
+                            RemoteTabsView(limitPerSpace: 4)
+                        }
+                        .scrollBounceBehavior(.basedOnSize)
+                        .frame(maxHeight: 260)
+                    }
+                    .padding(12)
+                    .background(Color(nsColor: .controlBackgroundColor).opacity(0.6), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.separator.opacity(0.5)))
+                    .frame(maxWidth: 560)
+                    .padding(.horizontal, 24)
+                    .padding(.top, 28)
+                }
                 Spacer()
                 Spacer()
             }

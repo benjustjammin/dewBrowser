@@ -59,8 +59,12 @@ struct HistoryPopover: View {
                             MoreButton(title: "Show more") { showAllClosed = true }
                         }
                     }
-                    if !store.cloudSync.remoteDevices.isEmpty {
-                        SectionHeader(title: "From Your Other Devices")
+                    SectionHeader(title: "From Your Other Devices")
+                    if store.cloudSync.remoteDevices.isEmpty {
+                        Text(store.cloudSync.isEnabled ? "Tabs open in Dew on your iPhone show here." : "Turn on iCloud tabs in Settings › General to see your iPhone's tabs here.")
+                            .font(.caption).foregroundStyle(.tertiary)
+                            .padding(.horizontal, 8).padding(.vertical, 4)
+                    } else {
                         RemoteTabsView(query: query, limitPerSpace: query.isEmpty ? 4 : 20) { dismiss() }
                     }
                     if !history.isEmpty {
@@ -190,6 +194,15 @@ struct HistoryPage: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0, pinnedViews: .sectionHeaders) {
                 header(space)
+                // What's open on your iPhone (and other Macs), above this Mac's history.
+                if query.isEmpty, !store.cloudSync.remoteDevices.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("From Your Other Devices")
+                            .font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
+                            .padding(.horizontal, 10).padding(.top, 18)
+                        RemoteTabsView(limitPerSpace: 8)
+                    }
+                }
                 if entries.isEmpty {
                     ContentUnavailableView(query.isEmpty ? "No History" : "No Matches", systemImage: "clock")
                         .frame(maxWidth: .infinity)

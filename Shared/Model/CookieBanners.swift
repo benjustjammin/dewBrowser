@@ -80,10 +80,24 @@ enum CookieBanners {
             'alle akzeptieren', 'akzeptieren', 'zustimmen', 'tout accepter', 'accepter', 'accetta tutto', 'accetta',
             'aceptar todo', 'aceptar', 'alles accepteren', 'accepteren', 'akceptuj wszystkie', 'akceptuję'];
           const norm = (s) => (s || '').replace(/\\s+/g, ' ').trim().toLowerCase().replace(/[.!]$/, '');
+          // The page and every open shadow root in it: some sites build their banner inside a web component (IKEA's
+          // <ikea-cookie-consent>), out of reach of an ordinary search.
+          const roots = () => {
+            const found = [document];
+            const walk = (root) => {
+              for (const el of root.querySelectorAll('*')) {
+                if (el.shadowRoot) { found.push(el.shadowRoot); walk(el.shadowRoot); }
+              }
+            };
+            walk(document);
+            return found;
+          };
+          // Up one level, stepping out of a shadow root to the element that holds it.
+          const up = (n) => n.parentElement || (n.getRootNode && n.getRootNode() instanceof ShadowRoot ? n.getRootNode().host : null);
           // Only buttons inside something that is clearly a cookie/consent banner.
           const inBanner = (el) => {
-            for (let n = el.parentElement; n && n !== document.documentElement; n = n.parentElement) {
-              const name = ((n.id || '') + ' ' + (typeof n.className === 'string' ? n.className : '')).toLowerCase();
+            for (let n = up(el); n && n !== document.documentElement; n = up(n)) {
+              const name = ((n.id || '') + ' ' + (typeof n.className === 'string' ? n.className : '') + ' ' + n.tagName).toLowerCase();
               if (/cookie|consent|gdpr|\\bcmp\\b|privacy-banner|cc-banner/.test(name)) return true;
               const style = getComputedStyle(n);
               if ((style.position === 'fixed' || style.position === 'sticky' || n.getAttribute('role') === 'dialog')
@@ -92,7 +106,7 @@ enum CookieBanners {
             return false;
           };
           const generic = () => {
-            const buttons = [...document.querySelectorAll('button, [role="button"], a[role="button"], input[type="button"], input[type="submit"]')]
+            const buttons = roots().flatMap((root) => [...root.querySelectorAll('button, [role="button"], a[role="button"], input[type="button"], input[type="submit"]')])
               .filter(visible);
             for (const word of (MODE === 'reject' ? REJECT : ACCEPT)) {
               for (const b of buttons) {
@@ -103,10 +117,13 @@ enum CookieBanners {
             return false;
           };
 
-          let done = false, tries = 0, timer = null;
+          // Keeps looking for 20 seconds from the start (not a number of tries: a busy page changes so often that
+          // tries ran out before a late banner, like IKEA's, had even appeared), at most five times a second.
+          const started = Date.now();
+          let done = false, timer = null;
           const attempt = () => {
             timer = null;
-            if (done || tries++ > 80) return;
+            if (done || Date.now() - started > 20000) return;
             for (const [reject, accept] of known) {
               const button = pick(MODE === 'reject' ? reject : accept);
               if (button) { button.click(); done = true; break; }
@@ -116,11 +133,12 @@ enum CookieBanners {
             if (done) { observer.disconnect(); reveal(1200); }   // after the tool has closed it
           };
           // Soon after the page changes (not after it settles, which on a busy page is late).
-          const observer = new MutationObserver(() => { timer ??= setTimeout(attempt, 50); });
+          const observer = new MutationObserver(() => { timer ??= setTimeout(attempt, 200); });
           observer.observe(document.documentElement, { childList: true, subtree: true });
           attempt();
           setTimeout(attempt, 1200);
           setTimeout(attempt, 3500);
+          setTimeout(attempt, 8000);
           setTimeout(() => observer.disconnect(), 20000);
         })();
         """

@@ -262,6 +262,29 @@ struct BrowserCommands: Commands {
             MenuItem("Forward", systemImage: "chevron.forward") { store.selectedTab?.goForward() }.keyboardShortcut("]")
             Divider()
             MenuItem("Show All History", systemImage: "clock") { store.showHistory() }.keyboardShortcut("y")
+            // What's open on your iPhone (and other Macs), through iCloud.
+            Menu("Tabs from Other Devices", systemImage: "iphone") {
+                let devices = store.cloudSync.remoteDevices
+                if devices.isEmpty {
+                    Text(store.cloudSync.isEnabled ? "None yet: open Dew on your iPhone, with iCloud on"
+                                                   : "Turn on iCloud tabs in Settings › General")
+                }
+                ForEach(devices) { device in
+                    Section("\(device.name) · \(device.updated.formatted(.relative(presentation: .named)))") {
+                        ForEach(device.spaces, id: \.name) { space in
+                            Menu(space.name) {
+                                ForEach(space.tabs, id: \.self) { tab in
+                                    Button(tab.title.isEmpty ? (URLInput.displayHost(tab.url) ?? tab.url.absoluteString) : tab.title) {
+                                        store.openRemote(tab, fromSpace: space.name)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                Divider()
+                Button("Check Now") { Task { await store.cloudSync.refresh() } }
+            }
             Divider()
             let closed = store.recentlyClosed
             Menu("Recently Closed", systemImage: "clock.arrow.circlepath") {

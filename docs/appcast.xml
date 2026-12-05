@@ -4,6 +4,16 @@
     <title>Dew</title>
     <link>https://github.com/benjustjammin/dewBrowser</link>
     <item>
+      <title>Dew 1.1 (4.2)</title>
+      <sparkle:version>4.2</sparkle:version>
+      <sparkle:shortVersionString>1.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.4</sparkle:minimumSystemVersion>
+      <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+      <description>Your iPhone&#x27;s tabs on the new tab page and under History › Tabs from Other Devices. Cookie banners like IKEA&#x27;s are now dismissed.</description>
+      <pubDate>Sat, 05 Dec 2026 13:30:32 -0000</pubDate>
+      <enclosure url="https://github.com/benjustjammin/dewBrowser/releases/download/v1.1-4.2/Dew.dmg" sparkle:edSignature="7TAY3DUKvkkySpXZpR2OUuMxMhNRtOEeWR1V8Y1xcU3BTZUsKy/0bj5dQarmD1/0AX1ZHLNVHkKgG5vvjNY9Bw==" length="3502820" type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Dew 1.1 (4.1)</title>
       <sparkle:version>4.1</sparkle:version>
       <sparkle:shortVersionString>1.1</sparkle:shortVersionString>

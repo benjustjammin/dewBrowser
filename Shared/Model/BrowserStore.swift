@@ -397,6 +397,7 @@ final class BrowserStore {
         if Self.isDemo { loadDemo() } else {
             load()
             if closeTabsOnQuit { closeUnpinnedTabs() }   // also covers a force quit or iOS closing Dew
+            startOffPinned()
         }
         decideWelcome(firstRun: spaces.isEmpty)
         if spaces.isEmpty {
@@ -519,6 +520,13 @@ final class BrowserStore {
         return tab
     }
 
+    /// Opening Dew doesn't land on a pinned tab (whatever you opened next would replace its page): an empty tab
+    /// instead, one already open if there is one.
+    private func startOffPinned() {
+        guard let tab = selectedTab, tab.isPinned else { return }
+        if let empty = unpinnedTabs.first(where: isBlank) { select(empty) } else { newTab(url: nil) }
+    }
+
     /// Opens Dew's new tab page in a fresh tab (or stays on the current one if it's already blank).
     func newBlankTab() {
         commandBar = nil
@@ -609,8 +617,9 @@ final class BrowserStore {
         setNeedsSave()
     }
 
+    /// A pinned tab keeps its page: anything opened from it goes in a new tab.
     func open(_ url: URL, inNewTab: Bool) {
-        if !inNewTab, let tab = selectedTab { tab.load(url) } else { newTab(url: url) }
+        if !inNewTab, let tab = selectedTab, !tab.isPinned { tab.load(url) } else { newTab(url: url) }
         commandBar = nil
         isEditingAddress = false
     }
@@ -1543,7 +1552,7 @@ final class BrowserStore {
     }
 
     func open(_ bookmark: Bookmark, inNewTab: Bool = false, select: Bool = true) {
-        if inNewTab || selectedTab == nil {
+        if inNewTab || selectedTab == nil || selectedTab?.isPinned == true {
             newTab(url: bookmark.url, in: bookmark.spaceID, select: select)
         } else {
             selectedTab?.load(bookmark.url)

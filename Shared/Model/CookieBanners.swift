@@ -71,6 +71,9 @@ enum CookieBanners {
           };
 
           const REJECT = ['reject all', 'reject all cookies', 'reject', 'reject cookies', 'no, reject cookies', 'decline all', 'decline',
+            'reject additional cookies', 'reject optional cookies', 'reject non-essential cookies', 'refuse non-essential cookies',
+            'decline optional cookies', 'decline non-essential cookies', 'only use essential cookies', 'use essential cookies only',
+            'necessary cookies only', 'essential cookies only', 'only necessary cookies', 'only essential cookies',
             'deny all', 'deny', 'refuse all', 'refuse', 'only necessary', 'necessary only', 'only essential', 'essential only',
             'use necessary cookies only', 'allow necessary only', 'only allow essential cookies', 'continue without accepting',
             'alle ablehnen', 'ablehnen', 'nur notwendige', 'tout refuser', 'refuser', 'rifiuta tutto', 'rifiuta',
@@ -79,6 +82,18 @@ enum CookieBanners {
             'yes, allow cookies', 'i agree', 'agree', 'agree and close', 'i accept', 'ok', 'okay', 'got it',
             'alle akzeptieren', 'akzeptieren', 'zustimmen', 'tout accepter', 'accepter', 'accetta tutto', 'accetta',
             'aceptar todo', 'aceptar', 'alles accepteren', 'accepteren', 'akceptuj wszystkie', 'akceptuję'];
+          // Banners whose only "no" is behind a preferences button (reject mode only): open it, then reject there,
+          // or turn the optional cookies off and save.
+          const MANAGE = ['manage or reject cookies', 'manage or reject', 'reject or manage', 'manage preferences', 'manage cookies',
+            'manage cookie preferences', 'manage settings', 'manage choices', 'manage options', 'manage my preferences', 'cookie settings',
+            'cookies settings', 'cookie preferences', 'privacy settings', 'preferences', 'settings', 'customise', 'customize',
+            'customise cookies', 'customize cookies', 'customise settings', 'more options', 'options', 'let me choose', 'set preferences',
+            'show purposes', 'manage', 'einstellungen', 'paramètres', 'personnaliser', 'impostazioni', 'personalizza', 'configuración',
+            'instellingen', 'ustawienia'];
+          const SAVE = ['save preferences', 'save my preferences', 'save settings', 'save my settings', 'save choices', 'save my choices',
+            'save and close', 'save & close', 'save and exit', 'confirm my choices', 'confirm choices', 'confirm my preferences',
+            'confirm selection', 'save selection', 'allow selection', 'accept selected', 'accept selection', 'submit preferences',
+            'save', 'confirm', 'auswahl speichern', 'speichern', 'enregistrer', 'salva', 'guardar', 'opslaan', 'zapisz'];
           const norm = (s) => (s || '').replace(/\\s+/g, ' ').trim().toLowerCase().replace(/[.!]$/, '');
           // The page and every open shadow root in it: some sites build their banner inside a web component (IKEA's
           // <ikea-cookie-consent>), out of reach of an ordinary search.
@@ -105,16 +120,43 @@ enum CookieBanners {
             }
             return false;
           };
-          const generic = () => {
-            const buttons = roots().flatMap((root) => [...root.querySelectorAll('button, [role="button"], a[role="button"], input[type="button"], input[type="submit"]')])
-              .filter(visible);
-            for (const word of (MODE === 'reject' ? REJECT : ACCEPT)) {
-              for (const b of buttons) {
-                const label = norm(b.innerText || b.value || b.getAttribute('aria-label'));
-                if (label === word && inBanner(b)) { b.click(); return true; }
-              }
+          const bannerButtons = () => roots()
+            .flatMap((root) => [...root.querySelectorAll('button, [role="button"], a[role="button"], a, input[type="button"], input[type="submit"]')])
+            .filter((b) => visible(b) && inBanner(b));
+          const labelOf = (b) => norm(b.innerText || b.value || b.getAttribute('aria-label'));
+          // A link that goes to another page (a cookie policy) is never "pressed": only buttons, and links that stay put.
+          const staysPut = (b) => b.tagName !== 'A' || b.getAttribute('role') === 'button'
+            || /^(#|javascript:|$)/i.test((b.getAttribute('href') || '').trim());
+          const press = (words) => {
+            const buttons = bannerButtons().filter(staysPut);
+            for (const word of words) {
+              const b = buttons.find((b) => labelOf(b) === word);
+              if (b) { b.click(); return true; }
             }
             return false;
+          };
+          const generic = () => press(MODE === 'reject' ? REJECT : ACCEPT);
+          // Optional cookies switched off: checked boxes and switches in the banner, except locked "necessary" ones.
+          const switchOff = () => {
+            for (const root of roots()) {
+              for (const el of root.querySelectorAll('input[type="checkbox"], [role="switch"], [role="checkbox"]')) {
+                if (!inBanner(el) || el.disabled || el.getAttribute('aria-disabled') === 'true') continue;
+                const on = el.tagName === 'INPUT' ? el.checked : el.getAttribute('aria-checked') === 'true';
+                if (on) el.click();
+              }
+            }
+          };
+          let preferencesOpened = 0;
+          const viaPreferences = () => {
+            if (MODE !== 'reject') return false;
+            if (!preferencesOpened) {
+              if (press(MANAGE)) preferencesOpened = Date.now();
+              return false;   // give the preferences a moment to open
+            }
+            if (Date.now() - preferencesOpened < 400) return false;
+            if (press(REJECT)) return true;
+            switchOff();
+            return press(SAVE);
           };
 
           // Keeps looking for 20 seconds from the start (not a number of tries: a busy page changes so often that
@@ -126,10 +168,14 @@ enum CookieBanners {
             if (done || Date.now() - started > 20000) return;
             for (const [reject, accept] of known) {
               const button = pick(MODE === 'reject' ? reject : accept);
+              // A site can relabel a tool's reject button to keep some cookies ("Allow recommended cookies only"):
+              // that isn't a reject, so it's left for the preferences route, which switches everything optional off.
+              if (button && MODE === 'reject' && /allow|accept|recommend|agree/i.test(button.innerText || button.value || '')) continue;
               if (button) { button.click(); done = true; break; }
             }
             if (!done && usercentrics()) done = true;
             if (!done && generic()) done = true;
+            if (!done && viaPreferences()) done = true;
             if (done) { observer.disconnect(); reveal(1200); }   // after the tool has closed it
           };
           // Soon after the page changes (not after it settles, which on a busy page is late).

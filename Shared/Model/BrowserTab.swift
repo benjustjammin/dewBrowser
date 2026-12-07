@@ -287,6 +287,12 @@ extension BrowserTab: WKNavigationDelegate {
             return .cancel
         }
         #endif
+        // A pinned tab stays on its own site: a link to somewhere else opens in a new tab beside it (as in Arc and Dia).
+        if isPinned, navigationAction.navigationType == .linkActivated, navigationAction.targetFrame?.isMainFrame == true,
+           let store, let to = url.host(), let from = webView.url?.host(), PasswordStore.site(of: to) != PasswordStore.site(of: from) {
+            store.newTab(url: url, in: spaceID, after: self)
+            return .cancel
+        }
         // Link tracking stripped from the address before the page loads (with ad and tracker blocking on), as Safari does.
         if store?.contentBlocker.isEnabled == true, navigationAction.targetFrame?.isMainFrame == true,
            navigationAction.request.httpMethod == "GET", let clean = URLInput.withoutTracking(url) {

@@ -4,6 +4,16 @@
     <title>Dew</title>
     <link>https://github.com/benjustjammin/dewBrowser</link>
     <item>
+      <title>Dew 1.1 (4.3)</title>
+      <sparkle:version>4.3</sparkle:version>
+      <sparkle:shortVersionString>1.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.4</sparkle:minimumSystemVersion>
+      <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+      <description>Pinned tabs keep their page: Dew opens on a new tab, and links to other sites open beside them. Cookie banners that hide Reject behind Preferences are rejected there too.</description>
+      <pubDate>Mon, 07 Dec 2026 18:24:05 -0000</pubDate>
+      <enclosure url="https://github.com/benjustjammin/dewBrowser/releases/download/v1.1-4.3/Dew.dmg" sparkle:edSignature="YlC+O1B7ziVp/928jgnE8poCtUtZcNz5FCEzjcyVlhZWD3yduQN/dwJM9u8yXBTD44OjwYE4VWdVI3sy9QzJAQ==" length="3505012" type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Dew 1.1 (4.2)</title>
       <sparkle:version>4.2</sparkle:version>
       <sparkle:shortVersionString>1.1</sparkle:shortVersionString>

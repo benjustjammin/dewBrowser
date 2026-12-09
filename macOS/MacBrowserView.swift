@@ -947,8 +947,9 @@ private struct StripDrag: ViewModifier {
     func body(content: Content) -> some View {
         if let drag {
             let dragging = drag.draggingID == tab.id
+            let strip = TabStripDrag.space   // read here: the geometry closure can't reach main-actor state
             content
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(TabStripDrag.space)) } action: { drag.frames[tab.id] = $0 }
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(strip)) } action: { drag.frames[tab.id] = $0 }
                 .onDisappear { drag.frames[tab.id] = nil }
                 // Dropping here groups the two: say so.
                 .overlay {

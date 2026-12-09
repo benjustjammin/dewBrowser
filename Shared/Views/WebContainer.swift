@@ -26,8 +26,9 @@ final class WebHostView: NSView {
     private var monitor: Any?
 
     func show(_ webView: WKWebView) {
-        guard current !== webView else { return }
-        current?.removeFromSuperview()
+        guard current !== webView || webView.superview !== self else { return }
+        // Only take the last page out of here (it may have moved to the mini player meanwhile).
+        if current?.superview === self { current?.removeFromSuperview() }
         webView.frame = bounds
         webView.autoresizingMask = [.width, .height]
         addSubview(webView)

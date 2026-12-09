@@ -349,11 +349,18 @@ final class BrowserStore {
     private func videoFollows(from left: BrowserTab?) {
         let arrived = selectedTab
         guard left !== arrived else { return }
+        #if os(macOS)
+        // Dew's own floating window (its buttons always do what they say; the system's can't be told apart).
+        MiniPlayer.shared.tabShown(arrived)
+        guard autoPictureInPicture, let left, !visibleTabIDs.contains(left.id) else { return }
+        Task { await MiniPlayer.shared.open(left) { [weak self] in self?.select(left); NSApp.activate() } }
+        #else
         if let view = arrived?.loadedWebView {
             Task { _ = try? await view.callAsyncJavaScript(Self.videoBackInPage, contentWorld: .defaultClient) }
         }
         guard autoPictureInPicture, let left, let view = left.loadedWebView, !visibleTabIDs.contains(left.id) else { return }
         Task { _ = try? await view.callAsyncJavaScript(Self.videoToPictureInPicture, contentWorld: .defaultClient) }
+        #endif
     }
 
     /// The biggest video playing with sound (not a muted background loop, nor a tiny one), into Picture in Picture.
@@ -368,10 +375,13 @@ final class BrowserStore {
     video.dataset.dewPip = '1';
     // The window's "back to the page" button: the video keeps playing, so Dew goes to its tab (its close button
     // pauses it, and nothing happens). Dew taking it back itself is marked, so that doesn't count.
+    // Decided the moment the window hands it back: still playing means "back to the page" (handing it back to a
+    // page that's off screen can pause it a moment later, so waiting would read that as the close button).
     const left = () => {
+      const playing = !video.paused;
       if (video.dataset.dewPipLeaving) { delete video.dataset.dewPipLeaving; return; }
       delete video.dataset.dewPip;
-      setTimeout(() => { if (!video.paused) window.webkit.messageHandlers.dewPip.postMessage('return'); }, 300);
+      if (playing) window.webkit.messageHandlers.dewPip.postMessage('return');
     };
     video.addEventListener('leavepictureinpicture', left, { once: true });
     return true;
@@ -382,7 +392,10 @@ final class BrowserStore {
     const video = document.pictureInPictureElement || [...document.querySelectorAll('video')].find((v) => v.webkitPresentationMode === 'picture-in-picture');
     if (!video || video.dataset.dewPip !== '1') return false;
     delete video.dataset.dewPip;
+    // Marks this hand-back as Dew's own (not the window's button) only for a moment, so a leftover mark can never
+    // swallow a later press of the button.
     video.dataset.dewPipLeaving = '1';
+    setTimeout(() => { delete video.dataset.dewPipLeaving; }, 1000);
     try { await document.exitPictureInPicture(); } catch (e) { try { video.webkitSetPresentationMode('inline'); } catch (e) {} }
     return true;
     """
@@ -688,6 +701,9 @@ final class BrowserStore {
     /// on) and stays pinned; unpin it to remove it.
     func close(_ tab: BrowserTab, remember: Bool = true) {
         guard let index = tabs.firstIndex(where: { $0 === tab }) else { return }
+        #if os(macOS)
+        if MiniPlayer.shared.tab === tab { MiniPlayer.shared.close(pausing: false) }   // its video goes with it
+        #endif
         if tab.isPinned {
             moveSelection(awayFrom: tab, splitMates: [])
             tab.putAway()
@@ -2111,11 +2127,18 @@ final class PictureInPictureHandler: NSObject, WKScriptMessageHandler {
     init(store: BrowserStore) { self.store = store }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.body as? String == "return" else { return }
         guard message.frameInfo.isMainFrame, let store, let webView = message.webView, let tab = store.tab(for: webView) else { return }
         store.select(tab)
+        // Handing it back to a page that wasn't on screen can pause it: carry on playing.
+        Task {
+            try? await Task.sleep(for: .milliseconds(400))
+            _ = try? await webView.callAsyncJavaScript("const v = [...document.querySelectorAll('video')].find((v) => v.paused && v.currentTime > 0 && !v.ended); if (v) await v.play();", contentWorld: .defaultClient)
+        }
         #if os(macOS)
         NSApp.activate()
         (webView.window ?? NSApp.windows.first { $0.isVisible })?.makeKeyAndOrderFront(nil)
         #endif
     }
 }
+

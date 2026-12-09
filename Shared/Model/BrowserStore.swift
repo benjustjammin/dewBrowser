@@ -83,8 +83,18 @@ enum Suggestion: Identifiable {
 final class BrowserStore {
     var spaces: [Space] = []
     private(set) var tabs: [BrowserTab] = []
-    private(set) var selectedSpaceID = UUID()
-    private var selectedTabIDs: [UUID: UUID] = [:]
+    private(set) var selectedSpaceID = UUID() { didSet { selectionMoved() } }
+    private var selectedTabIDs: [UUID: UUID] = [:] { didSet { selectionMoved() } }
+    /// The tab on screen a moment ago, so a playing video can follow any change of tab (clicked, closed, ⌘1…, a space).
+    @ObservationIgnored private var lastShownTabID: UUID?
+
+    private func selectionMoved() {
+        let now = selectedTab?.id
+        guard now != lastShownTabID else { return }
+        let left = lastShownTabID.flatMap { id in tabs.first { $0.id == id } }
+        lastShownTabID = now
+        videoFollows(from: left)
+    }
     /// Kept in its own file (it can be large), written only when it changes.
     private(set) var history: [HistoryEntry] = [] {
         didSet { historyChanged = true; completionSites = nil }
@@ -334,8 +344,8 @@ final class BrowserStore {
         didSet { UserDefaults.standard.set(autoPictureInPicture, forKey: "autoPictureInPicture") }
     }
 
-    /// After a switch: the tab left behind sends its playing video to Picture in Picture; the tab arrived at takes
-    /// back one it sent there.
+    /// After any change of tab: the tab left behind sends its playing video to Picture in Picture; the tab arrived at
+    /// takes back one it sent there.
     private func videoFollows(from left: BrowserTab?) {
         let arrived = selectedTab
         guard left !== arrived else { return }
@@ -652,8 +662,6 @@ final class BrowserStore {
     }
 
     func select(_ tab: BrowserTab) {
-        let leavingTab = selectedTab
-        defer { videoFollows(from: leavingTab) }
         // The tabs being left count as active until now, so the idle clock starts from here.
         let leaving = visibleTabIDs
         for other in tabs where leaving.contains(other.id) { other.lastActive = Date() }
@@ -1168,8 +1176,6 @@ final class BrowserStore {
 
     func selectSpace(_ id: UUID) {
         guard spaces.contains(where: { $0.id == id }) || isPrivate(id) else { return }
-        let leavingTab = selectedTab
-        defer { videoFollows(from: leavingTab) }
         if isPrivate(id) && !isPrivate { lastNormalSpaceID = selectedSpaceID }
         selectedSpaceID = id
         commandBar = nil

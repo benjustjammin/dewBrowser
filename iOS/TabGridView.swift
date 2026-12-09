@@ -12,31 +12,19 @@ struct TabGridView: View {
 
     var body: some View {
         let space = store.currentSpace
+        let groups = store.groups(in: store.selectedSpaceID)
+        let grouped = Set(groups.flatMap(\.tabIDs))
+        let loose = store.orderedTabs.filter { !grouped.contains($0.id) }
         NavigationStack {
             ScrollView {
-                TabDeck(tint: space.color) { tab in
-                    store.select(tab)
-                    dismiss()
-                } menu: { tab in
-                    Group {
-                                if let url = tab.url, !tab.isInternalPage {
-                                    ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
-                                }
-                                Button(tab.isPinned ? "Unpin" : "Pin", systemImage: tab.isPinned ? "pin.slash" : "pin") { store.togglePin(tab) }
-                                if tab.url != nil, !tab.isInternalPage, !store.isPrivate {
-                                    let bookmarked = store.isBookmarked(tab)
-                                    Button(bookmarked ? "Remove Bookmark" : "Bookmark", systemImage: bookmarked ? "star.slash" : "star") {
-                                        store.toggleBookmark(for: tab)
-                                    }
-                                }
-                                Button("Duplicate", systemImage: "plus.square.on.square") { store.duplicate(tab) }
-                                let others = store.spaces.filter { $0.id != tab.spaceID }
-                                if !others.isEmpty {
-                                    Menu("Open in Space") {
-                                        ForEach(others) { other in Button(other.name) { store.open(tab, inSpace: other.id) } }
-                                    }
-                                }
-                                Button("Close", systemImage: "xmark", role: .destructive) { store.close(tab) }
+                if !loose.isEmpty || groups.isEmpty {
+                    deck(loose, tint: space.color)
+                }
+                // Each group: its name (tap to fold it away), ⋯ for the rest, and its own deck of tabs.
+                ForEach(groups) { group in
+                    GroupHeader(group: group)
+                    if !group.isCollapsed {
+                        deck(store.orderedTabs.filter { group.tabIDs.contains($0.id) }, tint: space.color)
                     }
                 }
                 if !store.cloudSync.remoteDevices.isEmpty {
@@ -51,6 +39,12 @@ struct TabGridView: View {
                 }
             }
             .safeAreaInset(edge: .top) { SpaceChips() }
+            .alert("Rename Group", isPresented: Binding(get: { store.editingGroupID != nil }, set: { if !$0 { store.editingGroupID = nil } })) {
+                if let id = store.editingGroupID, let group = store.groups.first(where: { $0.id == id }) {
+                    TextField("Group name", text: Binding(get: { group.name }, set: { name in store.updateGroup(id) { $0.name = name } }))
+                }
+                Button("Done") { store.editingGroupID = nil }
+            }
             .background(space.color.opacity(0.08))
             .navigationTitle(space.name)
             .navigationBarTitleDisplayMode(.inline)
@@ -68,6 +62,60 @@ struct TabGridView: View {
             }
         }
         .tint(store.isPrivate ? Color.white : space.color)  // private's grey accent would look disabled
+    }
+
+    /// A deck of tabs: tap one to switch to it, long-press for more (groups included).
+    private func deck(_ tabs: [BrowserTab], tint: Color) -> some View {
+        TabDeck(tabs: tabs, tint: tint) { tab in
+            store.select(tab)
+            dismiss()
+        } menu: { tab in
+            Group {
+                if let url = tab.url, !tab.isInternalPage {
+                    ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
+                }
+                Button(tab.isPinned ? "Unpin" : "Pin", systemImage: tab.isPinned ? "pin.slash" : "pin") { store.togglePin(tab) }
+                if tab.url != nil, !tab.isInternalPage, !store.isPrivate {
+                    let bookmarked = store.isBookmarked(tab)
+                    Button(bookmarked ? "Remove Bookmark" : "Bookmark", systemImage: bookmarked ? "star.slash" : "star") {
+                        store.toggleBookmark(for: tab)
+                    }
+                }
+                Button("Duplicate", systemImage: "plus.square.on.square") { store.duplicate(tab) }
+                let others = store.spaces.filter { $0.id != tab.spaceID }
+                if !others.isEmpty {
+                    Menu("Open in Space") {
+                        ForEach(others) { other in Button(other.name) { store.open(tab, inSpace: other.id) } }
+                    }
+                }
+                TabGroupMenuItems(tab: tab)
+                Button("Close", systemImage: "xmark", role: .destructive) { store.close(tab) }
+            }
+        }
+    }
+}
+
+/// A group's heading in the tab overview: tap to fold it away or open it out; ⋯ to rename, add a tab, ungroup or close.
+private struct GroupHeader: View {
+    @Environment(BrowserStore.self) private var store
+    let group: TabGroup
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "rectangle.stack.fill").font(.subheadline).foregroundStyle(.secondary)
+            Text(group.name.isEmpty ? "Group" : group.name).font(.headline).lineLimit(1)
+            Text("\(group.tabIDs.count)").font(.subheadline).foregroundStyle(.secondary)
+            Image(systemName: "chevron.down").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                .rotationEffect(.degrees(group.isCollapsed ? -90 : 0))
+            Spacer()
+            Menu { GroupMenu(group: group) } label: {
+                Image(systemName: "ellipsis.circle").font(.title3).frame(width: 40, height: 36)
+            }
+        }
+        .padding(.leading, 20).padding(.trailing, 10)
+        .padding(.top, 6)
+        .contentShape(Rectangle())
+        .onTapGesture { withAnimation(.snappy(duration: 0.2)) { store.updateGroup(group.id) { $0.isCollapsed.toggle() } } }
     }
 }
 
@@ -197,21 +245,22 @@ private struct FlickUpToClose: ViewModifier {
 private struct TabDeck<Menu: View>: View {
     @Environment(BrowserStore.self) private var store
     @Environment(\.horizontalSizeClass) private var sizeClass
+    let tabs: [BrowserTab]
     let tint: Color
     let open: (BrowserTab) -> Void
     @ViewBuilder let menu: (BrowserTab) -> Menu
     @State private var centred: BrowserTab.ID?
 
     var body: some View {
-        let tabs = store.orderedTabs
-        let selectedIndex = tabs.firstIndex { store.isSelected($0) } ?? 0
+        let current = tabs.firstIndex { store.isSelected($0) }
+        let selectedIndex = current ?? 0
         let cardWidth: CGFloat = sizeClass == .regular ? 300 : 220
         // Each card covers the previous one by a quarter of its width.
         let overlap = cardWidth * 0.25
         ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(spacing: -overlap) {
                 ForEach(Array(tabs.enumerated()), id: \.element.id) { index, tab in
-                    TabCard(tab: tab, isSelected: index == selectedIndex, tint: tint)
+                    TabCard(tab: tab, isSelected: index == current, tint: tint)
                         .frame(width: cardWidth)
                         .scrollTransition(.interactive, axis: .horizontal) { card, phase in
                             card.scaleEffect(1 - min(abs(phase.value), 1) * 0.06)

@@ -4,6 +4,16 @@
     <title>Dew</title>
     <link>https://github.com/benjustjammin/dewBrowser</link>
     <item>
+      <title>Dew 1.1 (4.5)</title>
+      <sparkle:version>4.5</sparkle:version>
+      <sparkle:shortVersionString>1.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.4</sparkle:minimumSystemVersion>
+      <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+      <description>Picture in Picture, Dew&#x27;s own: a video playing when you leave its tab carries on in a floating window you can move and resize, with Back to Tab and Close buttons. It opens where you last left it.</description>
+      <pubDate>Wed, 09 Dec 2026 17:23:15 -0000</pubDate>
+      <enclosure url="https://github.com/benjustjammin/dewBrowser/releases/download/v1.1-4.5/Dew.dmg" sparkle:edSignature="Fl2ulmtZsUsld0YaJGKX0SNXAQnbhila18fx9D+MMYSIOveuPIb7ZIkierVCluct/avqU8ExkGCtOIzU1KDVAQ==" length="3521844" type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Dew 1.1 (4.4)</title>
       <sparkle:version>4.4</sparkle:version>
       <sparkle:shortVersionString>1.1</sparkle:shortVersionString>

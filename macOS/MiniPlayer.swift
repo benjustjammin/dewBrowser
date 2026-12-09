@@ -17,6 +17,7 @@ final class MiniPlayer: NSObject, NSWindowDelegate {
     private weak var webView: WKWebView?
     private var panel: NSPanel?
     private var crop: CropView?
+    private var chrome: MiniPlayerChrome?
     private var tracker: Timer?
     private var goBack: (() -> Void)?
 
@@ -58,10 +59,16 @@ final class MiniPlayer: NSObject, NSWindowDelegate {
         let size = NSSize(width: 400, height: (400 / aspect).rounded())
         let frame = NSRect(x: area.maxX - size.width - 24, y: area.minY + 24, width: size.width, height: size.height)
 
-        let panel = NSPanel(contentRect: frame, styleMask: [.borderless, .resizable, .nonactivatingPanel], backing: .buffered, defer: false)
+        // A real window with its title bar hidden: the system's rounded corners, shadow and resize edges.
+        let panel = NSPanel(contentRect: frame, styleMask: [.titled, .resizable, .fullSizeContentView, .nonactivatingPanel],
+                            backing: .buffered, defer: false)
+        panel.titlebarAppearsTransparent = true
+        panel.titleVisibility = .hidden
+        for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] { panel.standardWindowButton(button)?.isHidden = true }
         panel.level = .floating
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        panel.isMovableByWindowBackground = false
+        panel.isMovableByWindowBackground = true
+        panel.acceptsMouseMovedEvents = true
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
         panel.hasShadow = true
@@ -73,14 +80,13 @@ final class MiniPlayer: NSObject, NSWindowDelegate {
         let crop = CropView(frame: NSRect(origin: .zero, size: size))
         crop.autoresizingMask = [.width, .height]
         crop.place(webView, showing: video)
-        let chrome = MiniPlayerChrome(frame: crop.bounds)
+        let chrome = MiniPlayerChrome(frame: NSRect(origin: .zero, size: size))   // the window's size (crop's bounds are the video's place)
         chrome.autoresizingMask = [.width, .height]
         chrome.back = { [weak self] in self?.goBack?() }
         chrome.close = { [weak self] in self?.close(pausing: true) }
+        chrome.playPause = { [weak self] in self?.togglePlaying() }
         let content = NSView(frame: NSRect(origin: .zero, size: size))
         content.wantsLayer = true
-        content.layer?.cornerRadius = 10
-        content.layer?.masksToBounds = true
         content.layer?.backgroundColor = NSColor.black.cgColor
         content.addSubview(crop)
         content.addSubview(chrome)
@@ -88,6 +94,8 @@ final class MiniPlayer: NSObject, NSWindowDelegate {
         panel.orderFrontRegardless()
         self.panel = panel
         self.crop = crop
+        self.chrome = chrome
+        chrome.flash()   // the controls show for a moment, so you know they're there
 
         tracker = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.follow() }
@@ -101,6 +109,18 @@ final class MiniPlayer: NSObject, NSWindowDelegate {
             guard let place = (try? await webView.callAsyncJavaScript(Self.whereIsVideo, contentWorld: .defaultClient)) as? [Double],
                   place.count == 5, place[2] > 0, place[3] > 0 else { return close(pausing: false) }
             crop.show(CGRect(x: place[0], y: place[1], width: place[2], height: place[3]))
+            self.chrome?.isPaused = place[4] == 1
+        }
+    }
+
+    private func togglePlaying() {
+        guard let webView else { return }
+        Task {
+            let paused = (try? await webView.callAsyncJavaScript("""
+            const v = document.querySelector('video[data-dew-mini]'); if (!v) return null;
+            if (v.paused) await v.play(); else v.pause(); return v.paused;
+            """, contentWorld: .defaultClient)) as? Bool
+            if let paused { chrome?.isPaused = paused }
         }
     }
 
@@ -127,6 +147,7 @@ final class MiniPlayer: NSObject, NSWindowDelegate {
         panel?.orderOut(nil)
         panel = nil
         crop = nil
+        chrome = nil
         tab = nil
         webView = nil
     }
@@ -159,67 +180,116 @@ private final class CropView: NSView {
     }
 }
 
-/// The window's controls: Back to Tab and Close, shown while the pointer is over it; drag anywhere else on the
-/// strip along the top to move the window.
+/// The window's controls, like the system's Picture in Picture: round see-through buttons, Close and Back to Tab at
+/// the top left and play/pause in the middle. They show for a moment when the window opens and whenever the pointer
+/// is over it; drag anywhere else to move the window.
 private final class MiniPlayerChrome: NSView {
     var back: () -> Void = {}
     var close: () -> Void = {}
-    private let strip = NSView()
+    var playPause: () -> Void = {}
+    var isPaused = false { didSet { if isPaused != oldValue { updatePlayIcon() } } }
+    private let controls = NSView()
+    private var closeButton: NSButton!
+    private var backButton: NSButton!
+    private var playButton: NSButton!
     private var area: NSTrackingArea?
+    private var hideTimer: Timer?
+    private var inside = false
 
     override init(frame: NSRect) {
         super.init(frame: frame)
-        wantsLayer = true
-        strip.wantsLayer = true
-        strip.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.45).cgColor
-        strip.autoresizingMask = [.width, .minYMargin]
-        strip.frame = NSRect(x: 0, y: frame.height - 36, width: frame.width, height: 36)
-        strip.alphaValue = 0
-        addSubview(strip)
-        let backButton = button("arrow.up.backward.and.arrow.down.forward", "Back to Tab", #selector(tapBack))
-        backButton.frame = NSRect(x: 8, y: 4, width: 28, height: 28)
-        backButton.autoresizingMask = [.maxXMargin]
-        let closeButton = button("xmark", "Close", #selector(tapClose))
-        closeButton.frame = NSRect(x: frame.width - 36, y: 4, width: 28, height: 28)
-        closeButton.autoresizingMask = [.minXMargin]
-        strip.addSubview(backButton)
-        strip.addSubview(closeButton)
+        controls.frame = bounds
+        controls.autoresizingMask = [.width, .height]
+        controls.wantsLayer = true
+        controls.alphaValue = 0
+        addSubview(controls)
+        closeButton = round("xmark", "Close", size: 28, #selector(tapClose))
+        backButton = round("pip.exit", "Back to Tab", size: 28, #selector(tapBack))
+        playButton = round("pause.fill", "Play or Pause", size: 48, #selector(tapPlay))
+        [closeButton, backButton, playButton].forEach { controls.addSubview($0!) }
+        layoutButtons()
     }
 
     required init?(coder: NSCoder) { fatalError() }
 
-    private func button(_ symbol: String, _ label: String, _ action: Selector) -> NSButton {
-        let button = NSButton(image: NSImage(systemSymbolName: symbol, accessibilityDescription: label) ?? NSImage(), target: self, action: action)
+    private func round(_ symbol: String, _ label: String, size: CGFloat, _ action: Selector) -> NSButton {
+        let config = NSImage.SymbolConfiguration(pointSize: size * 0.4, weight: .semibold)
+        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)?.withSymbolConfiguration(config) ?? NSImage()
+        let button = FirstClickButton(image: image, target: self, action: action)
         button.isBordered = false
         button.contentTintColor = .white
         button.toolTip = label
         button.setAccessibilityLabel(label)
+        button.wantsLayer = true
+        button.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.5).cgColor
+        button.layer?.cornerRadius = size / 2
+        button.frame.size = NSSize(width: size, height: size)
         return button
+    }
+
+    private func layoutButtons() {
+        let top = bounds.height - 10 - 28
+        closeButton.frame.origin = NSPoint(x: 10, y: top)
+        backButton.frame.origin = NSPoint(x: 10 + 28 + 8, y: top)
+        playButton.frame.origin = NSPoint(x: (bounds.width - 48) / 2, y: (bounds.height - 48) / 2)
+    }
+
+    override func resizeSubviews(withOldSize oldSize: NSSize) {
+        super.resizeSubviews(withOldSize: oldSize)
+        layoutButtons()
+    }
+
+    private func updatePlayIcon() {
+        let config = NSImage.SymbolConfiguration(pointSize: 48 * 0.4, weight: .semibold)
+        playButton.image = NSImage(systemSymbolName: isPaused ? "play.fill" : "pause.fill", accessibilityDescription: "Play or Pause")?
+            .withSymbolConfiguration(config)
     }
 
     @objc private func tapBack() { back() }
     @objc private func tapClose() { close() }
+    @objc private func tapPlay() { playPause() }
+
+    /// Shown for a few seconds (on opening), then hidden unless the pointer is over the window.
+    func flash() {
+        show(true)
+        hideTimer?.invalidate()
+        hideTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { if self?.inside == false { self?.show(false) } }
+        }
+    }
+
+    private func show(_ visible: Bool) {
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.2
+            controls.animator().alphaValue = visible ? 1 : 0
+        }
+    }
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         if let area { removeTrackingArea(area) }
-        let area = NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self)
+        let area = NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .mouseMoved, .activeAlways, .inVisibleRect],
+                                  owner: self)
         addTrackingArea(area)
         self.area = area
     }
 
-    override func mouseEntered(with event: NSEvent) { NSAnimationContext.runAnimationGroup { _ in strip.animator().alphaValue = 1 } }
-    override func mouseExited(with event: NSEvent) { NSAnimationContext.runAnimationGroup { _ in strip.animator().alphaValue = 0 } }
+    override func mouseEntered(with event: NSEvent) { inside = true; show(true) }
+    override func mouseMoved(with event: NSEvent) { if controls.alphaValue < 1 { show(true) } }
+    override func mouseExited(with event: NSEvent) { inside = false; show(false) }
 
-    /// Only the strip (when showing) takes clicks; the rest goes to the video beneath.
+    /// Buttons take their clicks; anywhere else drags the window (as with the system's window).
     override func hitTest(_ point: NSPoint) -> NSView? {
-        guard strip.alphaValue > 0.01 else { return nil }
-        let local = convert(point, from: superview)
-        guard strip.frame.contains(local) else { return nil }
         let hit = super.hitTest(point)
-        return hit is NSButton ? hit : self
+        return hit is NSButton && controls.alphaValue > 0.05 ? hit : self
     }
 
-    /// Dragging the strip (between the buttons) moves the window.
+    override var mouseDownCanMoveWindow: Bool { true }
     override func mouseDown(with event: NSEvent) { window?.performDrag(with: event) }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
+/// Works on the first click, while Dew isn't the app in front (the window floats over others).
+private final class FirstClickButton: NSButton {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }

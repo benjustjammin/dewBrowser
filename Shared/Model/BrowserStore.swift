@@ -356,6 +356,14 @@ final class BrowserStore {
     try { await video.requestPictureInPicture(); }
     catch (e) { try { video.webkitSetPresentationMode('picture-in-picture'); } catch (e) { return false; } }
     video.dataset.dewPip = '1';
+    // The window's "back to the page" button: the video keeps playing, so Dew goes to its tab (its close button
+    // pauses it, and nothing happens). Dew taking it back itself is marked, so that doesn't count.
+    const left = () => {
+      if (video.dataset.dewPipLeaving) { delete video.dataset.dewPipLeaving; return; }
+      delete video.dataset.dewPip;
+      setTimeout(() => { if (!video.paused) window.webkit.messageHandlers.dewPip.postMessage('return'); }, 300);
+    };
+    video.addEventListener('leavepictureinpicture', left, { once: true });
     return true;
     """
 
@@ -364,6 +372,7 @@ final class BrowserStore {
     const video = document.pictureInPictureElement || [...document.querySelectorAll('video')].find((v) => v.webkitPresentationMode === 'picture-in-picture');
     if (!video || video.dataset.dewPip !== '1') return false;
     delete video.dataset.dewPip;
+    video.dataset.dewPipLeaving = '1';
     try { await document.exitPictureInPicture(); } catch (e) { try { video.webkitSetPresentationMode('inline'); } catch (e) {} }
     return true;
     """
@@ -423,6 +432,7 @@ final class BrowserStore {
     @ObservationIgnored private lazy var themeHandler = ThemeColorHandler(store: self)
     @ObservationIgnored private lazy var autofillHandler = PasswordAutofillHandler(store: self)
     @ObservationIgnored private lazy var formHandler = FormAutofillHandler(store: self)
+    @ObservationIgnored private lazy var pipHandler = PictureInPictureHandler(store: self)
 
     private(set) var closedTabs: [TabRecord] = []
     @ObservationIgnored private var dataStores: [UUID: WKWebsiteDataStore] = [:]
@@ -1277,6 +1287,7 @@ final class BrowserStore {
         content.add(themeHandler, contentWorld: .defaultClient, name: ThemeColorHandler.name)
         content.add(autofillHandler, contentWorld: .defaultClient, name: PasswordAutofillHandler.name)
         content.add(formHandler, contentWorld: .defaultClient, name: FormAutofillHandler.name)
+        content.add(pipHandler, contentWorld: .defaultClient, name: PictureInPictureHandler.name)
         #if os(macOS)
         content.add(ContextLinkHandler(), contentWorld: .defaultClient, name: ContextLinkHandler.name)
         #endif
@@ -2082,5 +2093,23 @@ enum AddressBarPosition: String, CaseIterable, Identifiable {
         case .top: "Top"
         case .bottom: "Bottom"
         }
+    }
+}
+
+/// The Picture in Picture window's "back to the page" button: Dew goes to that video's tab (and comes to the front).
+@MainActor
+final class PictureInPictureHandler: NSObject, WKScriptMessageHandler {
+    static let name = "dewPip"
+    private weak var store: BrowserStore?
+
+    init(store: BrowserStore) { self.store = store }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame, let store, let webView = message.webView, let tab = store.tab(for: webView) else { return }
+        store.select(tab)
+        #if os(macOS)
+        NSApp.activate()
+        (webView.window ?? NSApp.windows.first { $0.isVisible })?.makeKeyAndOrderFront(nil)
+        #endif
     }
 }

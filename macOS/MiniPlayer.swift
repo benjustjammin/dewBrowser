@@ -30,8 +30,22 @@ final class MiniPlayer: NSObject, NSWindowDelegate {
     if (!video) return null;
     document.querySelectorAll('video[data-dew-mini]').forEach((v) => v.removeAttribute('data-dew-mini'));
     video.setAttribute('data-dew-mini', '');
+    // Only the video shows: everything else on the page (menus, pop-ups, the player's own overlays) is hidden
+    // while it's in the window, as it would be in the system's Picture in Picture.
+    if (!document.getElementById('dew-mini-style')) {
+      const style = document.createElement('style');
+      style.id = 'dew-mini-style';
+      style.textContent = 'html, body { background: #000 !important; } body * { visibility: hidden !important; } video[data-dew-mini] { visibility: visible !important; }';
+      document.documentElement.appendChild(style);
+    }
     const r = video.getBoundingClientRect();
     return [r.x, r.y, r.width, r.height, video.videoWidth, video.videoHeight];
+    """
+
+    /// The page as it was.
+    private static let restorePage = """
+    document.getElementById('dew-mini-style')?.remove();
+    document.querySelectorAll('video[data-dew-mini]').forEach((v) => v.removeAttribute('data-dew-mini'));
     """
 
     private static let whereIsVideo = """
@@ -143,8 +157,9 @@ final class MiniPlayer: NSObject, NSWindowDelegate {
     func close(pausing: Bool, release: Bool = true) {
         tracker?.invalidate()
         tracker = nil
-        if pausing, let webView {
-            Task { _ = try? await webView.callAsyncJavaScript("document.querySelector('video[data-dew-mini]')?.pause()", contentWorld: .defaultClient) }
+        if let webView {
+            let script = (pausing ? "document.querySelector('video[data-dew-mini]')?.pause();\n" : "") + Self.restorePage
+            Task { _ = try? await webView.callAsyncJavaScript(script, contentWorld: .defaultClient) }
         }
         if let webView, webView.superview === crop {
             webView.removeFromSuperview()

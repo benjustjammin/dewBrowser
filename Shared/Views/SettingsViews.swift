@@ -45,12 +45,14 @@ struct GeneralSettingsView: View {
             #endif
             Section {
                 Toggle("Close tabs when Dew quits", isOn: $store.closeTabsOnQuit)
+                Toggle("Picture in Picture for videos", isOn: $store.autoPictureInPicture)
+                    .help("A video playing when you switch to another tab or space carries on in a floating window you can move and resize.")
             } footer: {
                 #if os(macOS)
-                Text("Every unpinned tab closes when you quit, so Dew starts fresh next time. Pinned tabs stay.")
+                Text("Every unpinned tab closes when you quit, so Dew starts fresh next time. Pinned tabs stay. Picture in Picture: a video playing when you switch tab or space carries on in a floating window you can move and resize, and goes back into the page when you return.")
                     .font(.footnote).foregroundStyle(.secondary)
                 #else
-                Text("Every unpinned tab closes when Dew starts fresh (after you swipe it away, or iOS closes it), not just when you switch apps. Pinned tabs stay.")
+                Text("Every unpinned tab closes when Dew starts fresh (after you swipe it away, or iOS closes it), not just when you switch apps. Pinned tabs stay. Picture in Picture: a video playing when you switch tab or space carries on in a floating window, and goes back into the page when you return.")
                     .font(.footnote).foregroundStyle(.secondary)
                 #endif
             }

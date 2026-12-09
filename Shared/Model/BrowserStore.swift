@@ -328,6 +328,46 @@ final class BrowserStore {
     }
 
     /// When Dew is dark, show light pages (ones without their own dark mode) dark too. Updates open tabs in place.
+    /// Picture in Picture: a video playing (with sound) when you switch to another tab or space carries on in a
+    /// floating window you can move and resize, as in Dia; coming back to its tab puts it back in the page.
+    var autoPictureInPicture = UserDefaults.standard.object(forKey: "autoPictureInPicture") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(autoPictureInPicture, forKey: "autoPictureInPicture") }
+    }
+
+    /// After a switch: the tab left behind sends its playing video to Picture in Picture; the tab arrived at takes
+    /// back one it sent there.
+    private func videoFollows(from left: BrowserTab?) {
+        let arrived = selectedTab
+        guard left !== arrived else { return }
+        if let view = arrived?.loadedWebView {
+            Task { _ = try? await view.callAsyncJavaScript(Self.videoBackInPage, contentWorld: .defaultClient) }
+        }
+        guard autoPictureInPicture, let left, let view = left.loadedWebView, !visibleTabIDs.contains(left.id) else { return }
+        Task { _ = try? await view.callAsyncJavaScript(Self.videoToPictureInPicture, contentWorld: .defaultClient) }
+    }
+
+    /// The biggest video playing with sound (not a muted background loop, nor a tiny one), into Picture in Picture.
+    private static let videoToPictureInPicture = """
+    if (document.pictureInPictureElement) return false;
+    const playing = [...document.querySelectorAll('video')].filter((v) => !v.paused && !v.ended && v.readyState > 2
+      && !v.muted && v.volume > 0 && v.videoWidth > 0 && v.getBoundingClientRect().width >= 200);
+    const video = playing.sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0];
+    if (!video) return false;
+    try { await video.requestPictureInPicture(); }
+    catch (e) { try { video.webkitSetPresentationMode('picture-in-picture'); } catch (e) { return false; } }
+    video.dataset.dewPip = '1';
+    return true;
+    """
+
+    /// Back in the page, if Dew put it in Picture in Picture (one you popped out yourself stays out).
+    private static let videoBackInPage = """
+    const video = document.pictureInPictureElement || [...document.querySelectorAll('video')].find((v) => v.webkitPresentationMode === 'picture-in-picture');
+    if (!video || video.dataset.dewPip !== '1') return false;
+    delete video.dataset.dewPip;
+    try { await document.exitPictureInPicture(); } catch (e) { try { video.webkitSetPresentationMode('inline'); } catch (e) {} }
+    return true;
+    """
+
     var darkenPages = UserDefaults.standard.bool(forKey: "darkenPages") {
         didSet {
             UserDefaults.standard.set(darkenPages, forKey: "darkenPages")
@@ -602,6 +642,8 @@ final class BrowserStore {
     }
 
     func select(_ tab: BrowserTab) {
+        let leavingTab = selectedTab
+        defer { videoFollows(from: leavingTab) }
         // The tabs being left count as active until now, so the idle clock starts from here.
         let leaving = visibleTabIDs
         for other in tabs where leaving.contains(other.id) { other.lastActive = Date() }
@@ -1116,6 +1158,8 @@ final class BrowserStore {
 
     func selectSpace(_ id: UUID) {
         guard spaces.contains(where: { $0.id == id }) || isPrivate(id) else { return }
+        let leavingTab = selectedTab
+        defer { videoFollows(from: leavingTab) }
         if isPrivate(id) && !isPrivate { lastNormalSpaceID = selectedSpaceID }
         selectedSpaceID = id
         commandBar = nil
@@ -1219,6 +1263,15 @@ final class BrowserStore {
         configuration.websiteDataStore = dataStore(for: spaceID)
         configuration.applicationNameForUserAgent = Self.safariUserAgentSuffix
         configuration.preferences.isElementFullscreenEnabled = true
+        #if os(macOS)
+        // Picture in Picture is off in a Mac app's web views unless turned on (not public API, so asked for carefully):
+        // sites' own PiP buttons, and Dew's for videos left playing.
+        if configuration.preferences.responds(to: NSSelectorFromString("_setAllowsPictureInPictureMediaPlayback:")) {
+            configuration.preferences.setValue(true, forKey: "allowsPictureInPictureMediaPlayback")
+        }
+        #else
+        configuration.allowsPictureInPictureMediaPlayback = true
+        #endif
         let content = WKUserContentController()
         installUserScripts(into: content)
         content.add(themeHandler, contentWorld: .defaultClient, name: ThemeColorHandler.name)

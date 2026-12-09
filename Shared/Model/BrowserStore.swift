@@ -353,7 +353,7 @@ final class BrowserStore {
         // Dew's own floating window (its buttons always do what they say; the system's can't be told apart).
         MiniPlayer.shared.tabShown(arrived)
         guard autoPictureInPicture, let left, !visibleTabIDs.contains(left.id) else { return }
-        Task { await MiniPlayer.shared.open(left) { [weak self] in self?.select(left); NSApp.activate() } }
+        Task { [weak self] in await MiniPlayer.shared.open(left) { self?.select(left); NSApp.activate() } }
         #else
         if let view = arrived?.loadedWebView {
             Task { _ = try? await view.callAsyncJavaScript(Self.videoBackInPage, contentWorld: .defaultClient) }

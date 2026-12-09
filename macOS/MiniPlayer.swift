@@ -53,11 +53,19 @@ final class MiniPlayer: NSObject, NSWindowDelegate {
         let video = CGRect(x: found[0], y: found[1], width: found[2], height: found[3])
         let aspect = found[4] > 0 && found[5] > 0 ? found[4] / found[5] : video.width / max(video.height, 1)
 
-        // Bottom right of the screen Dew is on, 400 points wide.
+        // Where you last left it, at the width you made it (its height follows this video's shape); the first time,
+        // or if that place is off every screen now, bottom right of the screen Dew is on, 400 points wide.
         let screen = (NSApp.mainWindow ?? NSApp.windows.first { $0.isVisible })?.screen ?? NSScreen.main
         let area = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
-        let size = NSSize(width: 400, height: (400 / aspect).rounded())
-        let frame = NSRect(x: area.maxX - size.width - 24, y: area.minY + 24, width: size.width, height: size.height)
+        let saved = UserDefaults.standard.string(forKey: Self.placeKey).map(NSRectFromString)
+        let width = min(max(saved?.width ?? 400, 220), area.width)
+        let size = NSSize(width: width, height: (width / aspect).rounded())
+        var frame = NSRect(x: area.maxX - size.width - 24, y: area.minY + 24, width: size.width, height: size.height)
+        if let saved {
+            // Keeps the top-left corner where it was (the height may differ with this video's shape).
+            let placed = NSRect(x: saved.minX, y: saved.maxY - size.height, width: size.width, height: size.height)
+            if NSScreen.screens.contains(where: { $0.visibleFrame.intersects(placed.insetBy(dx: 40, dy: 40)) }) { frame = placed }
+        }
 
         // A real window with its title bar hidden: the system's rounded corners, shadow and resize edges.
         let panel = NSPanel(contentRect: frame, styleMask: [.titled, .resizable, .fullSizeContentView, .nonactivatingPanel],
@@ -153,6 +161,15 @@ final class MiniPlayer: NSObject, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) { close(pausing: true) }
+
+    /// Remembered whenever you move or resize it.
+    private static let placeKey = "miniPlayerFrame"
+    func windowDidMove(_ notification: Notification) { remember() }
+    func windowDidResize(_ notification: Notification) { remember() }
+    private func remember() {
+        guard let panel else { return }
+        UserDefaults.standard.set(NSStringFromRect(panel.frame), forKey: Self.placeKey)
+    }
 }
 
 /// Holds the page at its own size and shows only the video, enlarged to fill (by setting its bounds to the
